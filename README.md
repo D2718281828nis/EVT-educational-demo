@@ -49,7 +49,10 @@ Python library on a fixed input (fixture made by `tests/make_graph_reference.py`
 [site/js/evt_basics.js](site/js/evt_basics.js)) takes Gaussian noise with parameters m and σ, collects the values
 outside ±kσ and fits a generalised Pareto law (POT/GPD) on the baseline. It then shows that these values are ordinary
 anomalies of the noise and not extreme values in the EVT sense, unless a real burst is added. A subsection explains
-the GPD and the Gaussian tail: limit ξ = 0, the penultimate shape ξ<sub>u</sub> ≈ −1/u² and the mean excess ≈ 1/u. The Explorer
+the GPD and the Gaussian tail: limit ξ = 0, the penultimate shape ξ<sub>u</sub> ≈ −1/u² and the mean excess ≈ 1/u. Section 9
+([site/js/dfa_onset.js](site/js/dfa_onset.js)) ports `graph_evt_agent.onset` of Graph-EVT-agent v0.2.0 (commit `3f62dff`):
+rolling DFA as a second 1-D detector and the onset search behind the alarm; `node tests/dfa_onset_port_check.mjs`
+compares it with the Python release (fixture made by `tests/make_dfa_onset_reference.py`). The Explorer
 ([site/kuramoto/](site/kuramoto/)) runs the repository's own `data_generator.py` via Pyodide.
 [.github/workflows/pages.yml](.github/workflows/pages.yml) deploys both
 (Settings → Pages → Source: **GitHub Actions**). Local preview from the repository root:

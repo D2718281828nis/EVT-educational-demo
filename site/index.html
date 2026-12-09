@@ -33,6 +33,7 @@
     <a href="#s6"><b>6</b><span lang="en">Orchestration</span><span lang="ru">Оркестрация</span></a>
     <a href="#s7"><b>7</b><span lang="en">Graphs</span><span lang="ru">Графы</span></a>
     <a href="#s8"><b>8</b><span lang="en">Temporal</span><span lang="ru">Временной</span></a>
+    <a href="#s9"><b>9</b><span lang="en">DFA onset</span><span lang="ru">DFA-начало</span></a>
   </div>
   <div class="nav-tools">
     <a class="explorer-link" href="kuramoto/"><span lang="en">Kuramoto Explorer</span><span lang="ru">Kuramoto Explorer</span> ↗</a>
@@ -1191,6 +1192,153 @@
         <button type="button" class="btn primary" id="s8-train">▶ <span lang="en">Train temporal GNN + GAT</span><span lang="ru">Обучить временные GNN + GAT</span></button>
         <p class="hint"><span lang="en">Try switching the context off and retraining: the window graph alone cannot see where the change began.</span>
           <span lang="ru">Попробуйте выключить контекст и переобучить: один граф окон не видит, где началось изменение.</span></p>
+      </div>
+    </aside>
+  </div>
+</section>
+
+<!-- ============================================================== 9 DFA ONSET -->
+<section class="sec" id="s9" data-section="s9">
+  <header class="sec-head">
+    <span class="num">9</span>
+    <div>
+      <h2><span lang="en">When did it start? DFA on one channel: a second detector and an onset search behind the alarm</span><span lang="ru">Когда это началось? DFA на одном канале: второй детектор и поиск начала позади тревоги</span></h2>
+      <p lang="en">Amplitude EVT (section 3) sees only <em>how far</em> a sample is from the baseline. On one channel that has two blind spots.
+        <b>Late onset:</b> r exceedances in a row are needed, so the run start lags the true onset t* by about Σ<sub>j≤r</sub>(π₁<sup>−j</sup> − 1) samples,
+        and a slowly growing event is late by much more. <b>Texture changes:</b> an event that changes the <em>scaling</em> of the signal
+        (its Hurst exponent, its local variance) more than its amplitude is missed. Graph-EVT-agent v0.2.0 (<code>graph_evt_agent.onset</code>) adds
+        rolling DFA for both. Everything below is a JavaScript port of that module; on four test series it reproduces the Python alarms and onsets exactly.</p>
+      <p lang="ru">Амплитудная EVT (раздел 3) видит только, <em>насколько далеко</em> отсчёт от фона. На одном канале у неё два слепых пятна.
+        <b>Позднее начало:</b> нужны r превышений подряд, поэтому начало серии отстаёт от истинного t* примерно на Σ<sub>j≤r</sub>(π₁<sup>−j</sup> − 1) отсчётов,
+        а медленно растущее событие — гораздо больше. <b>Смена текстуры:</b> событие, меняющее <em>скейлинг</em> сигнала (показатель Хёрста, локальную
+        дисперсию) сильнее, чем амплитуду, пропускается. Graph-EVT-agent v0.2.0 (<code>graph_evt_agent.onset</code>) добавляет для обоих случаев
+        скользящий DFA. Всё ниже — JavaScript-порт этого модуля; на четырёх тестовых рядах он в точности воспроизводит тревоги и начала Python.</p>
+    </div>
+  </header>
+  <ol class="steps">
+    <li><b>e<sub>t</sub> = x<sub>t</sub> − φ̂<sub>0</sub> − Σ<sub>i≤p</sub> φ̂<sub>i</sub>x<sub>t−i</sub></b>
+      <span lang="en">AR(p) fitted on the baseline only: whitening, or oscillations push DFA to α ≈ 2</span><span lang="ru">AR(p) только по фону: «отбеливание», иначе колебания загоняют DFA в α ≈ 2</span></li>
+    <li><b>F<sub>t</sub>(s), α<sub>t</sub> on [t − w + 1, t]</b>
+      <span lang="en">profile, linear detrending in boxes s, RMS; α = slope of log F vs log s. Causal</span><span lang="ru">профиль, линейное удаление тренда в окнах s, RMS; α — наклон log F по log s. Причинно</span></li>
+    <li><b>D<sub>t</sub> = |S<sub>t</sub> − med<sub>B</sub>S| / 1.4826·MAD<sub>B</sub>S</b>
+      <span lang="en">S<sub>t</sub> = mean<sub>s</sub> log F (or α): robust z against windows inside the baseline</span><span lang="ru">S<sub>t</sub> = mean<sub>s</sub> log F (или α): робастный z по окнам внутри фона</span></li>
+    <li><b>q<sub>D</sub> = POT/GPD of bootstrap D</b>
+      <span lang="en">overlapping baseline windows are autocorrelated, so the threshold is fitted on independent resampled windows</span><span lang="ru">перекрывающиеся окна фона автокоррелированы, поэтому порог строится по независимым пересэмплированным окнам</span></li>
+    <li><b>C̃(τ) = z(S̄<sub>[τ,τ+w)</sub> − S̄<sub>[τ−w,τ)</sub>), &nbsp;t̂ = argmax C̃</b>
+      <span lang="en">look back from the alarm for the biggest jump; accept above a POT/GPD level, else t̂ = τ<sub>r</sub> − r + 1</span><span lang="ru">ищем позади тревоги наибольший скачок; принимаем выше уровня POT/GPD, иначе t̂ = τ<sub>r</sub> − r + 1</span></li>
+  </ol>
+  <div class="tiles" id="s9-tiles"></div>
+  <div class="sec-grid">
+    <div class="main">
+      <div class="card">
+        <div class="card-head">
+          <h3><span lang="en">The series and every estimate of the start</span><span lang="ru">Ряд и каждая оценка начала</span></h3>
+          <div class="legend">
+            <span class="key"><span class="swatch band neutral"></span><span lang="en">baseline</span><span lang="ru">фон</span></span>
+            <span class="key"><span class="swatch band"></span><span lang="en">injected event</span><span lang="ru">впрыснутое событие</span></span>
+            <span class="key"><span class="swatch line dashed" style="border-color:var(--ink)"></span>t*</span>
+            <span class="key"><span class="swatch line" style="background:var(--series-2)"></span><span lang="en">amplitude run start</span><span lang="ru">начало амплитудной серии</span></span>
+            <span class="key"><span class="swatch line" style="background:var(--series-7)"></span><span lang="en">DFA run start</span><span lang="ru">начало серии DFA</span></span>
+            <span class="key"><span class="swatch line" style="background:var(--series-3)"></span><span lang="en">refined onset t̂</span><span lang="ru">уточнённое начало t̂</span></span>
+            <span class="key"><span class="swatch line dashed" style="border-color:var(--muted)"></span><span lang="en">energy CUSUM</span><span lang="ru">CUSUM энергии</span></span>
+          </div>
+        </div>
+        <div id="p9-series"></div>
+        <p class="hint"><span lang="en">Hover any plot of this card group: the log-log panel below shows DFA in the window before and after that sample.</span>
+          <span lang="ru">Наведите курсор на любой график этой группы: лог-лог панель ниже показывает DFA в окне до и после этого отсчёта.</span></p>
+        <div class="panel-label"><span lang="en">Rolling DFA of the whitened series: log F(s) per scale (trailing window w)</span><span lang="ru">Скользящий DFA отбелённого ряда: log F(s) по масштабам (окно w позади)</span></div>
+        <div class="legend" id="s9-logf-legend"></div>
+        <div id="p9-logf"></div>
+        <div class="panel-label"><span lang="en">DFA exponent α<sub>t</sub> (0.5 = white noise)</span><span lang="ru">Показатель DFA α<sub>t</sub> (0,5 — белый шум)</span></div>
+        <div id="p9-alpha"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h3><span lang="en">Two detectors, two POT/GPD thresholds</span><span lang="ru">Два детектора, два порога POT/GPD</span></h3><span class="stat" id="s9-levels"></span></div>
+        <div class="panel-label"><span lang="en">Amplitude indicator |z<sub>t</sub>| and q<sub>EVT</sub> (section 3)</span><span lang="ru">Амплитудный индикатор |z<sub>t</sub>| и q<sub>EVT</sub> (раздел 3)</span></div>
+        <div id="p9-amp"></div>
+        <div class="panel-label"><span lang="en">DFA indicator D<sub>t</sub> and q<sub>D</sub></span><span lang="ru">Индикатор DFA D<sub>t</sub> и q<sub>D</sub></span></div>
+        <div id="p9-d"></div>
+        <p class="hint" id="s9-detect-text"></p>
+      </div>
+
+      <div class="two">
+        <div class="card">
+          <div class="card-head"><h3><span lang="en">Onset search behind the alarm: contrast C̃(τ)</span><span lang="ru">Поиск начала позади тревоги: контраст C̃(τ)</span></h3></div>
+          <div id="p9-contrast"></div>
+          <p class="hint" id="s9-contrast-text"></p>
+        </div>
+        <div class="card">
+          <div class="card-head"><h3><span lang="en">DFA in the window before and after τ (log-log)</span><span lang="ru">DFA в окне до и после τ (лог-лог)</span></h3><span class="stat" id="s9-probe"></span></div>
+          <div class="legend">
+            <span class="key"><span class="swatch line" style="background:var(--muted)"></span><span lang="en">baseline median</span><span lang="ru">медиана фона</span></span>
+            <span class="key"><span class="swatch line" style="background:var(--series-1)"></span><span lang="en">[τ − w, τ)</span><span lang="ru">[τ − w, τ)</span></span>
+            <span class="key"><span class="swatch line" style="background:var(--critical)"></span><span lang="en">[τ, τ + w)</span><span lang="ru">[τ, τ + w)</span></span>
+          </div>
+          <div id="p9-loglog"></div>
+          <p class="hint"><span lang="en">A shift of the whole line up is a change of local fluctuation (variance); a change of slope is a change of α (texture).
+            C̃ measures the shift of S between the two windows.</span>
+            <span lang="ru">Сдвиг всей линии вверх — изменение локальной флуктуации (дисперсии); изменение наклона — изменение α (текстуры).
+            C̃ измеряет сдвиг S между двумя окнами.</span></p>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h3><span lang="en">Does it help? Methods a–e on many seeds</span><span lang="ru">Помогает ли это? Методы a–e на многих seed</span></h3><span class="stat" id="s9-bench-status"></span></div>
+        <div class="scenario-row">
+          <button type="button" class="btn primary" id="s9-bench">▶ <span lang="en">Run 40 seeds with the current settings</span><span lang="ru">Прогнать 40 seed с текущими настройками</span></button>
+          <span class="muted small-text"><span lang="en">Same metrics as notebook 05 of Graph-EVT-agent; false alarms come from the same seeds without the event.</span><span lang="ru">Те же метрики, что в ноутбуке 05 Graph-EVT-agent; ложные тревоги — те же seed без события.</span></span>
+        </div>
+        <div class="table-wrap"><table id="s9-bench-table" class="data"></table></div>
+        <div class="note-grid">
+          <div class="note good"><b><span lang="en">Where DFA helps</span><span lang="ru">Где DFA помогает</span></b>
+            <span lang="en">Bursts that change texture or local variance (Hurst burst 2σ, ΔH = 0.4): the DFA indicator detects ~95 % against ~40 % for amplitude, and refinement moves the start from ~50 samples late to within a few samples.</span>
+            <span lang="ru">Всплески, меняющие текстуру или локальную дисперсию (всплеск Хёрста 2σ, ΔH = 0,4): индикатор DFA ловит ~95 % против ~40 % у амплитуды, а уточнение сдвигает начало с ~50 отсчётов опоздания до нескольких отсчётов.</span></div>
+          <div class="note serious"><b><span lang="en">An energy CUSUM does as well</span><span lang="ru">CUSUM энергии не хуже</span></b>
+            <span lang="en">At s = 4–16, log F(s) behaves like a detrended variance. Method c (Page's CUSUM on AR-innovation energy) refines the onset as well as DFA (b): the gain comes from windowed innovation energy, not from α itself.</span>
+            <span lang="ru">При s = 4–16 log F(s) ведёт себя как дисперсия без тренда. Метод c (CUSUM Пейджа по энергии AR-инноваций) уточняет начало не хуже DFA (b): выигрыш даёт оконная энергия инноваций, а не сама α.</span></div>
+          <div class="note"><b><span lang="en">Where it hurts</span><span lang="ru">Где вредит</span></b>
+            <span lang="en">Short large pulses: amplitude EVT is already exact, while the contrast is flat over the pulse and refinement drifts early (median ≈ 11 samples). Use rule “amplitude” or switch refinement off.</span>
+            <span lang="ru">Короткие большие импульсы: амплитудная EVT уже точна, а контраст над импульсом плоский, и уточнение уходит раньше (медиана ≈ 11 отсчётов). Используйте правило «amplitude» или выключите уточнение.</span></div>
+          <div class="note"><b><span lang="en">A slow rise is not a jump</span><span lang="ru">Медленный рост — не скачок</span></b>
+            <span lang="en">Set the rise time to 80: the burst grows gradually, C̃(τ) has no sharp peak, the contrast is rejected and the start stays at the late run start. The section-1 series behaves the same way: its burst is invisible for the first ~60 samples, so no method can see t* itself.</span>
+            <span lang="ru">Поставьте время нарастания 80: всплеск растёт постепенно, у C̃(τ) нет острого пика, контраст отвергается, и начало остаётся поздним началом серии. Ряд раздела 1 ведёт себя так же: его всплеск не виден первые ~60 отсчётов, поэтому ни один метод не видит само t*.</span></div>
+        </div>
+      </div>
+    </div>
+    <aside class="side">
+      <div class="card controls">
+        <div class="ctl-head"><h3><span lang="en">Series</span><span lang="ru">Ряд</span></h3></div>
+        <div class="ctl" data-k="don.source" data-type="select" data-options="hurst:Hurst burst (texture change)|hurst:всплеск Хёрста (смена текстуры);pulse:short large pulse, AR(1)|pulse:короткий большой импульс, AR(1);sig:the series of section 1|sig:ряд раздела 1;noise:no event (false alarms)|noise:без события (ложные тревоги)" data-en="Source" data-ru="Источник"></div>
+        <div class="ctl" data-k="don.seed" data-type="number" data-min="0" data-max="99999" data-step="1" data-en="Seed" data-ru="Seed"></div>
+        <div data-dfa-src="hurst noise">
+          <div class="ctl" data-k="don.background" data-type="seg" data-options="periodic:periodic|periodic:периодика;white:white|white:белый;ar1:AR(1)|ar1:AR(1)" data-en="Background" data-ru="Фон"></div>
+        </div>
+        <div data-dfa-src="hurst">
+          <div class="ctl" data-k="don.magnitude" data-min="0.25" data-max="6" data-step="0.25" data-en="Burst magnitude M (in σ)" data-ru="Величина всплеска M (в σ)"></div>
+          <div class="ctl" data-k="don.deltaH" data-min="0" data-max="0.45" data-step="0.05" data-en="Hurst change ΔH (H = 0.5 + ΔH)" data-ru="Изменение Хёрста ΔH (H = 0,5 + ΔH)"></div>
+          <div class="ctl" data-k="don.rise" data-min="1" data-max="120" data-step="1" data-en="Rise time (samples)" data-ru="Время нарастания (отсчётов)"></div>
+        </div>
+        <div data-dfa-src="pulse">
+          <div class="ctl" data-k="don.amplitude" data-min="2" data-max="12" data-step="0.5" data-en="Pulse amplitude" data-ru="Амплитуда импульса"></div>
+        </div>
+        <p class="hint" data-dfa-src="sig"><span lang="en">Uses x(t) of section 1 with its sliders; its burst grows slowly from zero, so the data cannot show the very first samples of the event.</span>
+          <span lang="ru">Берётся x(t) раздела 1 с его ползунками; его всплеск медленно растёт от нуля, поэтому самые первые отсчёты события в данных не видны.</span></p>
+        <div class="ctl-head"><h3><span lang="en">Amplitude EVT</span><span lang="ru">Амплитудная EVT</span></h3></div>
+        <div class="ctl" data-k="don.baseline" data-min="200" data-max="1400" data-step="10" data-en="Baseline B" data-ru="Фон B"></div>
+        <div class="ctl" data-k="don.persistence" data-min="1" data-max="6" data-step="1" data-en="Persistence r" data-ru="Устойчивость r"></div>
+        <div class="ctl" data-k="don.alarmProbability" data-min="0.99" data-max="0.9999" data-step="0.0001" data-en="Alarm probability γ" data-ru="Вероятность тревоги γ"></div>
+        <div class="ctl-head"><h3>DFA</h3></div>
+        <div class="ctl" data-k="don.rule" data-type="select" data-options="either:either (first of the two, Šidák)|either:either (первый из двух, Шидак);amplitude:amplitude only|amplitude:только амплитуда;dfa:DFA only|dfa:только DFA;both:both within w|both:оба в пределах w" data-en="Rule" data-ru="Правило"></div>
+        <div class="ctl" data-k="don.statistic" data-type="seg" data-options="fluctuation:log F|fluctuation:log F;alpha:α|alpha:α;both:both|both:оба" data-en="Statistic S" data-ru="Статистика S"></div>
+        <div class="ctl" data-k="don.window" data-type="seg" data-options="32:32|32:32;64:64|64:64;128:128|128:128" data-en="Window w" data-ru="Окно w"></div>
+        <div class="ctl" data-k="don.scales" data-type="seg" data-options="4,8:4, 8|4,8:4, 8;4,8,16:4, 8, 16|4,8,16:4, 8, 16;8,16,32:8, 16, 32|8,16,32:8, 16, 32" data-en="Scales s" data-ru="Масштабы s"></div>
+        <div class="ctl" data-k="don.arOrder" data-min="0" data-max="12" data-step="1" data-en="AR whitening order p (0 = off)" data-ru="Порядок AR-отбеливания p (0 — нет)"></div>
+        <div class="ctl" data-k="don.lookback" data-min="16" data-max="256" data-step="8" data-en="Lookback L" data-ru="Глубина поиска L"></div>
+        <div class="ctl" data-k="don.calibration" data-type="seg" data-options="bootstrap:bootstrap|bootstrap:бутстрэп;baseline:baseline windows|baseline:окна фона" data-en="Threshold calibration" data-ru="Калибровка порога"></div>
+        <div class="ctl" data-k="don.refine" data-type="toggle" data-en="Refine the onset" data-ru="Уточнять начало"></div>
+        <p class="hint" id="s9-spec-note"></p>
+        <button type="button" class="btn" data-reset="don"><span lang="en">Reset to library defaults</span><span lang="ru">Сбросить к умолчаниям библиотеки</span></button>
       </div>
     </aside>
   </div>

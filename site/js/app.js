@@ -1,5 +1,6 @@
 import * as C from "./core.js";
 import { LinePlot, BarPlot, Heatmap, RingGraph, fmt, color } from "./charts.js";
+import { DFA_DEFAULTS, minBaseline, detectDfa, refineOnset, energyCusumOnset, windowDfa, hurstBurst, shortPulse, runMethods } from "./dfa_onset.js";
 import { noiseVsExtreme, repeatDecision, twoSidedTail, muR, gpdTail, normalSf, reciprocalHazard, penultimateShape, gaussianMeanExcess, gpdSurvival, normalPdf, bulkAnomalyExtreme } from "./evt_basics.js";
 
 const $ = (id) => document.getElementById(id);
@@ -28,6 +29,8 @@ const DEFAULTS = {
   gpd: { u: 2, xi: 0.3 },
   mix: { n: 10000, rate: 0.01, shockShape: 0.35, shockScale: 1.5, seed: 3 },
   dec: { z: 4, logN: 3, a: 0.05, model: "gauss", compare: "lengths", xi: 0.3 },
+  don: { source: "hurst", seed: 42, background: "periodic", magnitude: 2, deltaH: 0.4, rise: 4, amplitude: 8, baseline: 400, persistence: 3,
+    alarmProbability: 0.999, rule: "either", statistic: "fluctuation", window: "64", scales: "4,8,16", arOrder: 8, lookback: 128, calibration: "bootstrap", refine: true },
   sig: {
     n: 1500, seed: 42, periods: [300, 97, 41], amplitudes: [1, 0.6, 0.3], phases: [0, 0.3, 0.6],
     sigma: 0.3, hurst: 0.75, magnitude: 8, onset: 1000, duration: 150, envelope: "exp",
@@ -101,6 +104,7 @@ const DYNAMIC_MAX = {
   "sig.duration": () => Math.min(400, state.sig.n - 20),
   "nd.source": () => state.nd.p - 1,
   "nd.onset": () => state.nd.n - state.nd.duration - Math.floor(state.nd.p / 2) * state.nd.delay,
+  "don.baseline": () => donMaxBaseline(),
   "@evt.baseline": () => (state.case === "1d" ? state.sig.n : state.nd.n) - 50,
 };
 const controls = [];
@@ -211,6 +215,12 @@ function commit(key, value) {
   if (path.startsWith("evalb.")) { syncControls(); evalDirty = true; invalidate("s6"); return; }
   if (path.startsWith("train.")) { syncControls(); return; }
   if (path.startsWith("tg.")) { syncControls(); invalidate("s8"); return; }
+  if (path.startsWith("don.")) {
+    if (path === "don.source") state.don.baseline = value === "sig" ? Math.min(800, state.sig.onset) : 400;
+    state.don.baseline = Math.max(minBaseline(donConfig(state.don).c), Math.min(state.don.baseline, donMaxBaseline()));
+    donProbe = null; donBench = null;
+    syncControls(); applyDfaSource(); invalidate("s9"); return;
+  }
   if (path.startsWith("dec.")) { syncControls(); invalidate("s0"); return; }
   if (path.startsWith("mix.")) { syncControls(); invalidate("s0"); return; }
   if (path.startsWith("gpd.")) { syncControls(); invalidate("s0"); return; }
@@ -1798,9 +1808,221 @@ renderers.s8 = () => {
   if (!s8Started) { s8Started = true; trainTemporal(); }
 };
 
+// ============================================================ 9 — DFA onset (1-D)
+const DON_COLORS = ["--series-1", "--series-2", "--series-3"];
+function donConfig(d) {
+  const scales = d.scales.split(",").map(Number);
+  let window = Number(d.window);
+  const bumped = window < 4 * Math.max(...scales);
+  if (bumped) window = 4 * Math.max(...scales);
+  const c = { ...DFA_DEFAULTS, scales, window, arOrder: d.arOrder, statistic: d.statistic, rule: d.rule, lookback: d.lookback,
+    calibration: d.calibration, refine: d.refine };
+  return { c, bumped };
+}
+function donSeries(d, sigParams, seed = d.seed, withEvent = true) {
+  if (d.source === "pulse") return shortPulse({ amplitude: withEvent ? d.amplitude : 0, seed });
+  if (d.source === "sig") {
+    const s = C.additiveSeries({ ...sigParams, seed, use: { ...sigParams.use, fractal: withEvent && sigParams.use.fractal } });
+    return { x: Float64Array.from(s.values), event: Float64Array.from(s.fractal), onset: withEvent && sigParams.use.fractal ? s.onset : null };
+  }
+  const magnitude = d.source === "noise" || !withEvent ? 0 : d.magnitude;
+  return hurstBurst({ magnitude, deltaHurst: d.deltaH, rise: d.rise, background: d.background, seed });
+}
+const donMaxBaseline = () => {
+  const n = state.don.source === "sig" ? state.sig.n : state.don.source === "pulse" ? 600 : 640;
+  const onset = state.don.source === "sig" ? state.sig.onset : state.don.source === "pulse" ? 420 : state.don.source === "hurst" ? 440 : n;
+  return Math.min(onset, n - donConfig(state.don).c.window - 1);
+};
+const getDon = memo((d, sigParams) => {
+  const { c, bumped } = donConfig(d);
+  const series = donSeries(d, sigParams);
+  const x = series.x, n = x.length;
+  const B = Math.max(minBaseline(c), Math.min(d.baseline, n - c.window - 1));
+  const evt = { baseline: B, tailQuantile: 0.95, alarmProbability: d.alarmProbability, persistence: d.persistence };
+  const det = detectDfa(x, evt, c);
+  const ref = refineOnset(x, det, evt, c);
+  const amp = c.rule === "amplitude" ? det : detectDfa(x, evt, { ...c, rule: "amplitude" });
+  const cusum = amp.detected ? energyCusumOnset(x, B, amp.alarmTime, amp.decisionTime, { lookback: c.lookback, arOrder: c.arOrder }) : null;
+  return { x, n, series, c, bumped, B, evt, det, ref, amp, cusum };
+});
+const p9 = {
+  series: new LinePlot("p9-series", { height: 220, group: "s9", onHover: (i) => setProbe(i) }),
+  logf: new LinePlot("p9-logf", { height: 150, group: "s9", onHover: (i) => setProbe(i) }),
+  alpha: new LinePlot("p9-alpha", { height: 110, group: "s9", onHover: (i) => setProbe(i) }),
+  amp: new LinePlot("p9-amp", { height: 120, group: "s9", onHover: (i) => setProbe(i) }),
+  d: new LinePlot("p9-d", { height: 140, group: "s9", onHover: (i) => setProbe(i) }),
+  contrast: new LinePlot("p9-contrast", { height: 210 }),
+  loglog: new LinePlot("p9-loglog", { height: 210 }),
+};
+let donProbe = null, donBench = null;
+function setProbe(i) { donProbe = i; renderDonProbe(); }
+const sgn = (v) => (v == null ? "–" : `${v >= 0 ? "+" : ""}${v}`);
+const errOf = (t, r) => (t == null || r.series.onset == null ? null : t - r.series.onset);
+function applyDfaSource() {
+  document.querySelectorAll("[data-dfa-src]").forEach((node) => { node.hidden = !node.dataset.dfaSrc.split(" ").includes(state.don.source); });
+}
+
+renderers.s9 = () => {
+  const r = getDon(state.don, state.sig), { x, n, series, c, B, det, ref, amp, cusum } = r;
+  const t0 = series.onset;
+  const unit = L("samples", "отсчётов");
+  $("s9-tiles").replaceChildren(
+    tile(L("True onset t*", "Истинное начало t*"), t0 == null ? "—" : String(t0), t0 == null ? L("no event injected", "событие не впрыснуто") : L(`baseline B = ${B}`, `фон B = ${B}`)),
+    tile(L("Amplitude run start", "Начало амплитудной серии"), det.ampTime == null ? "—" : sgn(errOf(det.ampTime, r)), det.ampTime == null ? L("no amplitude alarm", "нет амплитудной тревоги") : L(`t = ${det.ampTime}; error vs t*`, `t = ${det.ampTime}; ошибка к t*`), t0 != null && det.ampTime != null && det.ampTime < t0 ? "bad" : ""),
+    tile(L("DFA run start", "Начало серии DFA"), det.dfaTime == null ? "—" : sgn(errOf(det.dfaTime, r)), det.dfaTime == null ? L("no DFA alarm", "нет тревоги DFA") : L(`t = ${det.dfaTime}`, `t = ${det.dfaTime}`), t0 != null && det.dfaTime != null && det.dfaTime < t0 ? "bad" : ""),
+    tile(L(`Alarm, rule "${c.rule}"`, `Тревога, правило «${c.rule}»`), det.detected ? String(det.alarmTime) : "—", det.detected ? L(`decided at τ_r = ${det.decisionTime}`, `решение в τ_r = ${det.decisionTime}`) : L("no alarm", "тревоги нет")),
+    tile(L("Refined onset t̂", "Уточнённое начало t̂"), ref.onsetTime == null ? "—" : sgn(errOf(ref.onsetTime, r)), ref.onsetTime == null ? "" : L(`t̂ = ${ref.onsetTime}; ${ref.method === "dfa" ? "DFA contrast accepted" : "fallback τ_r − r + 1"}`, `t̂ = ${ref.onsetTime}; ${ref.method === "dfa" ? "контраст DFA принят" : "запасной τ_r − r + 1"}`), ref.method === "dfa" ? "ok" : ""),
+    tile(L("Energy CUSUM onset", "Начало по CUSUM энергии"), cusum == null ? "—" : sgn(errOf(cusum, r)), cusum == null ? L("needs an amplitude alarm", "нужна амплитудная тревога") : `t = ${cusum}`),
+  );
+
+  const bands = [{ x0: 0, x1: B, color: "--band-neutral" }];
+  if (t0 != null) {
+    let last = t0;
+    for (let t = t0; t < n; t++) if (series.event[t] !== 0) last = t;
+    bands.push({ x0: t0, x1: last, color: "--band" });
+  }
+  const marks = [
+    t0 != null && { x: t0, color: "--ink", dash: [4, 3], label: "t*", row: 0 },
+    det.ampTime != null && { x: det.ampTime, color: "--series-2", label: L("amp", "амп."), row: 1 },
+    det.dfaTime != null && { x: det.dfaTime, color: "--series-7", label: "DFA", row: 2 },
+    ref.onsetTime != null && { x: ref.onsetTime, color: "--series-3", width: 2.5, label: "t̂", row: 3 },
+    cusum != null && { x: cusum, color: "--muted", dash: [5, 3], label: "CUSUM", row: 4 },
+  ].filter(Boolean);
+  const tStar = t0 == null ? [] : [{ x: t0, color: "--ink", dash: [4, 3] }];
+  const tip = (extra) => (i) => ({ title: `t = ${i}${i < B ? L(" · baseline", " · фон") : ""}`, rows: [
+    { value: fmt(x[i], 3), label: "x", color: "--series-1" }, ...extra(i),
+  ] });
+  p9.series.update({ n, series: [{ y: x, color: "--series-1", width: 1 }], bands, vlines: marks, xLabel: L("sample t", "отсчёт t"),
+    tooltip: tip((i) => (series.event[i] ? [{ value: fmt(series.event[i], 3), label: L("injected event", "впрыснутое событие"), color: "--series-2" }] : [])) });
+  const roll = det.roll;
+  $("s9-logf-legend").replaceChildren(...c.scales.map((s, k) => {
+    const key = el("span", "key"), sw = el("span", "swatch line");
+    sw.style.background = `var(${DON_COLORS[k]})`;
+    key.append(sw, el("span", null, `log F(${s})`));
+    return key;
+  }));
+  p9.logf.update({ n, series: roll.logF.map((y, k) => ({ y, color: DON_COLORS[k], width: 1.25 })), bands: bands.slice(0, 1), vlines: tStar, hideX: false,
+    tooltip: (i) => ({ title: `t = ${i}`, rows: roll.logF.map((y, k) => ({ value: fmt(y[i], 3), label: `log F(${c.scales[k]})`, color: DON_COLORS[k] })) }) });
+  p9.alpha.update({ n, series: [{ y: roll.alpha, color: "--ink", width: 1.25 }], hlines: [{ y: 0.5, color: "--muted", dash: [3, 3], label: "α = 0.5" }], bands: bands.slice(0, 1), vlines: tStar,
+    tooltip: (i) => ({ title: `t = ${i}`, rows: [{ value: fmt(roll.alpha[i], 3), label: "α", color: "--ink" }] }) });
+  p9.amp.update({ n, series: [{ y: det.ampIndicator, color: "--series-2", width: 1 }], hlines: [{ y: det.ampThreshold, color: "--critical", label: `q_EVT = ${fmt(det.ampThreshold, 2)}` }],
+    bands: bands.slice(0, 1), vlines: [...tStar, ...(det.ampTime != null ? [{ x: det.ampTime, color: "--series-2" }] : [])],
+    tooltip: (i) => ({ title: `t = ${i}`, rows: [{ value: fmt(det.ampIndicator[i], 2), label: "|z|", color: "--series-2" }, { value: det.ampIndicator[i] > det.ampThreshold ? L("above q_EVT", "выше q_EVT") : "", label: "" }] }) });
+  p9.d.update({ n, series: [{ y: det.D, color: "--series-7", width: 1.25 }], hlines: [{ y: det.dThreshold, color: "--critical", label: `q_D = ${fmt(det.dThreshold, 2)}` }],
+    bands: bands.slice(0, 1), vlines: [...tStar, ...(det.dfaTime != null ? [{ x: det.dfaTime, color: "--series-7" }] : [])], xLabel: L("sample t (window end)", "отсчёт t (конец окна)"),
+    tooltip: (i) => ({ title: `t = ${i}`, rows: [{ value: fmt(det.D[i], 2), label: "D_t", color: "--series-7" }, { value: det.D[i] > det.dThreshold ? L("above q_D", "выше q_D") : "", label: "" }] }) });
+  $("s9-levels").textContent = L(`per-detector γ: ${det.levels.map((v) => fmt(v, 5)).join(" / ")}${c.rule === "either" ? " (Šidák √γ)" : ""}`,
+    `γ на детектор: ${det.levels.map((v) => fmt(v, 5)).join(" / ")}${c.rule === "either" ? " (Шидак √γ)" : ""}`);
+  $("s9-detect-text").textContent = L(
+    `Amplitude: ${det.ampTime == null ? "no alarm" : `run starts at ${det.ampTime}`}. DFA: ${det.dfaTime == null ? "no alarm" : `run starts at ${det.dfaTime}`} (D_t uses the trailing ${c.window} samples, so it reacts only once the window holds enough of the event). ` +
+      `Threshold q_D is fitted on ${c.calibration === "bootstrap" ? `${c.nBootstrap} independent bootstrap windows of the baseline innovations` : "the overlapping baseline windows (too low: ≈3 % false exceedances in the library benchmark)"}.`,
+    `Амплитуда: ${det.ampTime == null ? "тревоги нет" : `серия начинается в ${det.ampTime}`}. DFA: ${det.dfaTime == null ? "тревоги нет" : `серия начинается в ${det.dfaTime}`} (D_t использует последние ${c.window} отсчётов, поэтому реагирует, только когда окно вмещает достаточно события). ` +
+      `Порог q_D строится по ${c.calibration === "bootstrap" ? `${c.nBootstrap} независимым бутстрэп-окнам инноваций фона` : "перекрывающимся окнам фона (слишком низкий: ≈3 % ложных превышений в бенчмарке библиотеки)"}.`,
+  );
+
+  // contrast
+  if (ref.taus && ref.taus.length) {
+    p9.contrast.update({
+      n: ref.taus.length, x: (i) => ref.taus[i], series: [{ y: ref.contrast, color: "--series-3", width: 2 }],
+      hlines: [{ y: ref.threshold, color: "--critical", dash: [5, 4], label: L(`accept above ${fmt(ref.threshold, 2)}`, `принять выше ${fmt(ref.threshold, 2)}`) }],
+      vlines: [...(t0 != null ? [{ x: t0, color: "--ink", dash: [4, 3], label: "t*" }] : []), { x: ref.onsetTime, color: "--series-3", width: 2.5, label: "t̂", row: 1 }, { x: det.alarmTime, color: "--ink-2", dash: [2, 3], label: L("run start", "начало серии"), row: 2 }],
+      xLabel: "τ", xFormat: (v) => fmt(v, 0),
+      tooltip: (i) => ({ title: `τ = ${ref.taus[i]}`, rows: [{ value: fmt(ref.contrast[i], 2), label: "C̃(τ)", color: "--series-3" }] }),
+    });
+  } else {
+    p9.contrast.update({ n: 2, series: [{ y: [0, 0], color: "--axis" }], yDomain: [0, 1] });
+  }
+  $("s9-contrast-text").textContent = !det.detected
+    ? L("No alarm, nothing to refine.", "Тревоги нет — уточнять нечего.")
+    : !c.refine ? L("Refinement is off: the onset is the run start τ_r − r + 1.", "Уточнение выключено: начало — начало серии τ_r − r + 1.")
+      : !ref.taus.length ? L("The search window is empty (the alarm is too close to the baseline or the end).", "Окно поиска пусто (тревога слишком близко к фону или к концу ряда).")
+        : L(`Search τ ∈ [${ref.low}, ${ref.high}] (L = ${c.lookback} before the decision, up to the run start). Peak C̃ = ${fmt(ref.peak, 2)} ${ref.accepted ? ">" : "≤"} ${fmt(ref.threshold, 2)}: ${ref.accepted ? `onset moved to ${ref.onsetTime}` : "rejected, the run start is kept"}. It uses up to w − 1 = ${c.window - 1} samples after the alarm, so the refined onset is retrospective.`,
+          `Поиск τ ∈ [${ref.low}, ${ref.high}] (L = ${c.lookback} до решения, до начала серии). Пик C̃ = ${fmt(ref.peak, 2)} ${ref.accepted ? ">" : "≤"} ${fmt(ref.threshold, 2)}: ${ref.accepted ? `начало сдвинуто в ${ref.onsetTime}` : "отвергнуто, сохраняется начало серии"}. Используется до w − 1 = ${c.window - 1} отсчётов после тревоги, поэтому уточнённое начало ретроспективно.`);
+  $("s9-spec-note").textContent = r.bumped ? L(`Window raised to ${c.window} = 4·max(s), so every scale has four boxes.`, `Окно увеличено до ${c.window} = 4·max(s), чтобы у каждого масштаба было четыре окна.`)
+    : L(`Library defaults: scales 4, 8, 16; w = 64; AR(8); bootstrap; rule "either". Minimum baseline here: ${minBaseline(c)}.`, `Умолчания библиотеки: масштабы 4, 8, 16; w = 64; AR(8); бутстрэп; правило «either». Минимальный фон здесь: ${minBaseline(c)}.`);
+  renderDonProbe();
+  renderDonBench();
+};
+function renderDonProbe() {
+  const r = getDon(state.don, state.sig), { n, c, B, det, ref, series } = r, roll = det.roll, w = c.window;
+  let tau = donProbe ?? ref.onsetTime ?? series.onset ?? det.alarmTime ?? Math.floor(n * 0.7);
+  tau = Math.max(w, Math.min(n - w, tau));
+  const before = windowDfa(roll.e.subarray(tau - w, tau), c.scales, c.statistic), after = windowDfa(roll.e.subarray(tau, tau + w), c.scales, c.statistic);
+  const baseMed = roll.logF.map((col) => { const v = Array.from(col.slice(roll.firstValid, B)).filter(Number.isFinite).sort((a, b) => a - b); return v[Math.floor(v.length / 2)]; });
+  const K = c.scales.length;
+  p9.loglog.update({
+    n: K, x: (i) => c.scales[i], logX: true, logY: true,
+    series: [
+      { y: baseMed.map(Math.exp), color: "--muted", width: 1.5, dash: [4, 3] },
+      { y: before.logF.map(Math.exp), color: "--series-1", width: 2 },
+      { y: after.logF.map(Math.exp), color: "--critical", width: 2 },
+    ],
+    points: [...before.logF.map((v, i) => ({ x: c.scales[i], y: Math.exp(v), color: "--series-1", r: 4 })), ...after.logF.map((v, i) => ({ x: c.scales[i], y: Math.exp(v), color: "--critical", r: 4 }))],
+    xLabel: L("scale s", "масштаб s"), xFormat: (v) => fmt(v, 0),
+    tooltip: (i) => ({ title: `s = ${c.scales[i]}`, rows: [
+      { value: fmt(Math.exp(baseMed[i]), 3), label: L("baseline median F", "медиана фона F"), color: "--muted" },
+      { value: fmt(Math.exp(before.logF[i]), 3), label: "F, [τ − w, τ)", color: "--series-1" },
+      { value: fmt(Math.exp(after.logF[i]), 3), label: "F, [τ, τ + w)", color: "--critical" },
+    ] }),
+  });
+  const S = (o) => o.logF.reduce((a, b) => a + b, 0) / o.logF.length;
+  $("s9-probe").textContent = L(`τ = ${tau}: α ${fmt(before.alpha, 2)} → ${fmt(after.alpha, 2)}, mean log F ${fmt(S(before), 2)} → ${fmt(S(after), 2)}`,
+    `τ = ${tau}: α ${fmt(before.alpha, 2)} → ${fmt(after.alpha, 2)}, средний log F ${fmt(S(before), 2)} → ${fmt(S(after), 2)}`);
+}
+function renderDonBench() {
+  const status = $("s9-bench-status");
+  if (!donBench) { $("s9-bench-table").replaceChildren(); status.textContent = L("not run yet", "ещё не запускался"); return; }
+  if (donBench.running) { status.textContent = L(`running… ${donBench.done}/${donBench.total}`, `считаю… ${donBench.done}/${donBench.total}`); return; }
+  const { rows, seeds, noEvent } = donBench;
+  status.textContent = L(`${seeds} seeds`, `${seeds} seed`);
+  const name = { a: L("a · amplitude run start", "a · начало амплитудной серии"), b: L("b · a + DFA refinement", "b · a + уточнение DFA"), c: L("c · a + energy CUSUM", "c · a + CUSUM энергии"),
+    d: L("d · DFA alarm alone", "d · только тревога DFA"), e: L("e · either + DFA refinement", "e · either + уточнение DFA") };
+  table("s9-bench-table", [L("method", "метод"), L("detection", "обнаружение"), L("median |error|", "медиана |ошибки|"), L("within ±16", "в пределах ±16"), L("false alarms (no event)", "ложные тревоги (без события)")],
+    Object.keys(rows).map((m) => [name[m], noEvent ? "—" : pct(rows[m].detection), noEvent ? "—" : fmt(rows[m].median, 1), noEvent ? "—" : pct(rows[m].within), pct(rows[m].falseAlarm)]),
+    (i) => i === 4);
+}
+$("s9-bench").addEventListener("click", () => {
+  const d = structuredClone(state.don), sigParams = structuredClone(state.sig), seeds = 40;
+  const base = getDon(d, sigParams), { c, evt } = base;
+  const noEvent = d.source === "noise";
+  const errs = { a: [], b: [], c: [], d: [], e: [] }, fa = { a: 0, d: 0, e: 0 };
+  donBench = { running: true, done: 0, total: seeds };
+  $("s9-bench").disabled = true;
+  renderDonBench();
+  let seed = 0;
+  const step = () => {
+    try {
+      const withEvent = donSeries(d, sigParams, seed, true), clean = donSeries(d, sigParams, seed, false);
+      if (!noEvent) {
+        const res = runMethods(withEvent.x, evt, c);
+        for (const m of Object.keys(errs)) {
+          const [alarm, est] = res[m];
+          errs[m].push(alarm == null || alarm < withEvent.onset || est == null ? null : Math.abs(est - withEvent.onset));
+        }
+      }
+      for (const [m, rule] of [["a", "amplitude"], ["d", "dfa"], ["e", "either"]]) if (detectDfa(clean.x, evt, { ...c, rule }).detected) fa[m]++;
+    } catch (error) { console.error(error); }
+    seed++;
+    donBench.done = seed;
+    renderDonBench();
+    if (seed < seeds) { setTimeout(step, 0); return; }
+    const rows = {};
+    for (const m of Object.keys(errs)) {
+      const hit = errs[m].filter((v) => v != null).sort((p, q) => p - q);
+      rows[m] = { detection: hit.length / seeds, median: hit.length ? hit[Math.floor((hit.length - 1) / 2)] * 0.5 + hit[Math.ceil((hit.length - 1) / 2)] * 0.5 : NaN,
+        within: errs[m].filter((v) => v != null && v <= 16).length / seeds, falseAlarm: fa[m === "b" || m === "c" ? "a" : m] / seeds };
+    }
+    donBench = { running: false, rows, seeds, noEvent };
+    $("s9-bench").disabled = false;
+    renderDonBench();
+  };
+  setTimeout(step, 20);
+});
+
 // ------------------------------------------------------------ resets
 document.querySelectorAll("[data-reset]").forEach((b) => b.addEventListener("click", () => {
   const what = b.dataset.reset;
+  if (what === "don") { state.don = structuredClone(DEFAULTS.don); donProbe = null; donBench = null; applyDfaSource(); }
   if (what === "intro") { state.intro = structuredClone(DEFAULTS.intro); state.gpd = structuredClone(DEFAULTS.gpd); state.mix = structuredClone(DEFAULTS.mix); state.dec = structuredClone(DEFAULTS.dec); s0Repeat = null; }
   if (what === "sig") state.sig = structuredClone(DEFAULTS.sig);
   if (what === "nd") state.nd = structuredClone(DEFAULTS.nd);
@@ -1830,6 +2052,7 @@ matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => inva
 
 // --------------------------------------------------------------- startup
 document.querySelectorAll(".ctl").forEach(buildControl);
+applyDfaSource();
 setLang(lang);
 applyCase();
 const io = new IntersectionObserver((entries) => {
