@@ -24,6 +24,7 @@
 <nav class="topbar" aria-label="Sections">
   <a class="brand" href="#top">Graph-EVT</a>
   <div class="toc">
+    <a href="#s0"><b>0</b><span lang="en">What is EVT</span><span lang="ru">Что такое EVT</span></a>
     <a href="#s1"><b>1</b><span lang="en">Signal</span><span lang="ru">Сигнал</span></a>
     <a href="#s2"><b>2</b>1-D / n-D</a>
     <a href="#s3"><b>3</b>EVT</a>
@@ -59,6 +60,7 @@
     Всё ниже считается прямо в браузере — двигайте любой слайдер, и все числа пересчитываются.
   </p>
   <ol class="flow-strip">
+    <li><a href="#s0"><span class="k">±3σ ≠ EVT</span><span lang="en">what EVT is</span><span lang="ru">что такое EVT</span></a></li>
     <li><a href="#s1"><span class="k">x(t)</span><span lang="en">additive input</span><span lang="ru">аддитивный вход</span></a></li>
     <li><a href="#s2"><span class="k">1-D · n-D</span><span lang="en">what is a node?</span><span lang="ru">что такое узел?</span></a></li>
     <li><a href="#s3"><span class="k">t<sub>EVT</sub></span><span lang="en">POT/GPD alarm</span><span lang="ru">тревога POT/GPD</span></a></li>
@@ -79,6 +81,161 @@
 </header>
 
 <main>
+
+<!-- ============================================================== 0 WHAT EVT IS -->
+<section class="sec" id="s0" data-section="s0">
+  <header class="sec-head">
+    <span class="num">0</span>
+    <div>
+      <h2><span lang="en">What EVT is: a value outside ±3σ is an anomaly, not yet an extreme value</span><span lang="ru">Что такое EVT: значение за ±3σ — это аномалия, а ещё не экстремальное значение</span></h2>
+      <p lang="en"><strong>Extreme value theory (EVT)</strong> describes only the far tail of a distribution: how often values beyond a high
+        level occur and how large they get. The question is not “is this point unusual?” but “could the background have produced a value this
+        large at all, in a record this long?”. The 3σ rule answers the first question; EVT answers the second.</p>
+      <p lang="ru"><strong>Теория экстремальных значений (EVT)</strong> описывает только дальний хвост распределения: как часто встречаются
+        значения выше высокого уровня и насколько большими они бывают. Вопрос не «необычна ли эта точка?», а «мог ли фон вообще дать такое
+        большое значение в записи такой длины?». Правило 3σ отвечает на первый вопрос, EVT — на второй.</p>
+    </div>
+  </header>
+
+  <div class="two eq-pair">
+    <div class="eq-card">
+      <h4><span lang="en">Block maxima → GEV (Fisher–Tippett–Gnedenko)</span><span lang="ru">Максимумы блоков → GEV (Фишер–Типпетт–Гнеденко)</span></h4>
+      <p>P(max<sub>t≤N</sub> X<sub>t</sub> ≤ a<sub>N</sub> + b<sub>N</sub>x) → exp{−[1 + ξx]<sup>−1/ξ</sup>}</p>
+      <p class="hint"><span lang="en">The maximum of N samples, after normalisation, has one of three laws: ξ &gt; 0 Fréchet (heavy tail), ξ = 0 Gumbel
+        (the Gaussian lives here), ξ &lt; 0 Weibull (bounded tail).</span><span lang="ru">Максимум N отсчётов после нормировки подчиняется одному из трёх
+        законов: ξ &gt; 0 — Фреше (тяжёлый хвост), ξ = 0 — Гумбель (сюда попадает гауссов шум), ξ &lt; 0 — Вейбулл (ограниченный хвост).</span></p>
+    </div>
+    <div class="eq-card">
+      <h4><span lang="en">Peaks over threshold → generalised Pareto (Pickands–Balkema–de Haan)</span><span lang="ru">Превышения порога → обобщённое Парето (Пикандс–Балкема–де Хаан)</span></h4>
+      <p>P(X − u &gt; y | X &gt; u) ≈ [1 + ξ y/σ̂]<sup>−1/ξ</sup>, &nbsp; ξ → 0: e<sup>−y/σ̂</sup></p>
+      <p class="hint"><span lang="en">Above a high threshold u the excesses y = X − u follow the GPD with scale σ̂ and the same shape ξ. This is the law
+        that Graph-EVT fits on the baseline (section 3, H1 of the live demo).</span><span lang="ru">Выше высокого порога u превышения y = X − u подчиняются
+        GPD с масштабом σ̂ и той же формой ξ. Именно этот закон Graph-EVT подгоняет по фону (раздел 3, H1 живого демо).</span></p>
+    </div>
+  </div>
+
+  <div class="tiles" id="s0-tiles"></div>
+  <div class="sec-grid">
+    <div class="main">
+      <div class="card">
+        <div class="card-head">
+          <h3><span lang="en">Gaussian noise x<sub>t</sub> = m + σε<sub>t</sub> and the band m ± kσ</span><span lang="ru">Гауссов шум x<sub>t</sub> = m + σε<sub>t</sub> и полоса m ± kσ</span></h3>
+          <div class="legend">
+            <span class="key"><span class="swatch line" style="background:var(--series-1)"></span>x<sub>t</sub></span>
+            <span class="key"><span class="swatch band neutral"></span><span lang="en">baseline (GPD fit)</span><span lang="ru">фон (подгонка GPD)</span></span>
+            <span class="key"><span class="swatch line dashed" style="border-color:var(--ink-2)"></span>m ± kσ</span>
+            <span class="key"><span class="swatch line" style="background:var(--critical)"></span>m ± q<sub>EVT</sub>σ</span>
+            <span class="key"><span class="swatch dot" style="background:var(--series-2)"></span><span lang="en">outside ±kσ: anomaly</span><span lang="ru">за ±kσ: аномалия</span></span>
+            <span class="key"><span class="swatch dot" style="background:var(--critical)"></span><span lang="en">EVT extreme</span><span lang="ru">экстремум EVT</span></span>
+          </div>
+        </div>
+        <div id="p0-series"></div>
+        <p class="hint" id="s0-series-text"></p>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <h3><span lang="en">All values outside ±kσ, collected: |z| = |x − m|/σ</span><span lang="ru">Все значения за ±kσ, собранные вместе: |z| = |x − m|/σ</span></h3>
+          <span class="stat" id="s0-collected-stat"></span>
+        </div>
+        <div id="p0-collected"></div>
+        <p class="hint"><span lang="en">Each dot is one value that crossed the band, in time order. Pure-noise anomalies pile up just above k: for a Gaussian the
+          mean overshoot beyond k is only about 1/k (≈ 0.3σ at k = 3). An extreme value is one that lies above q<sub>EVT</sub>, the level the background
+          tail reaches with probability a in the whole test part.</span>
+          <span lang="ru">Каждая точка — одно значение, пересёкшее полосу, по порядку времени. Аномалии чистого шума скапливаются чуть выше k: у гауссова
+          закона среднее превышение над k — всего около 1/k (≈ 0,3σ при k = 3). Экстремальное значение — то, что лежит выше q<sub>EVT</sub>, уровня,
+          который хвост фона достигает с вероятностью a за всю тестовую часть.</span></p>
+        <details class="table-view">
+          <summary><span lang="en">Every collected value with its tail probability (table)</span><span lang="ru">Каждое собранное значение и его хвостовая вероятность (таблица)</span></summary>
+          <div class="table-wrap"><table id="s0-table" class="data"></table></div>
+        </details>
+      </div>
+
+      <div class="two">
+        <div class="card">
+          <div class="card-head"><h3><span lang="en">The tail on a log scale: GPD of the baseline vs the Gaussian</span><span lang="ru">Хвост в логарифмической шкале: GPD фона и гауссов закон</span></h3></div>
+          <div class="legend">
+            <span class="key"><span class="swatch line" style="background:var(--series-1)"></span><span lang="en">GPD fit, P̂(|Z| &gt; z)</span><span lang="ru">подгонка GPD, P̂(|Z| &gt; z)</span></span>
+            <span class="key"><span class="swatch line dashed" style="border-color:var(--ink-2)"></span><span lang="en">Gaussian 2(1 − Φ(z))</span><span lang="ru">гаусс 2(1 − Φ(z))</span></span>
+            <span class="key"><span class="swatch dot" style="background:var(--muted)"></span><span lang="en">baseline, empirical</span><span lang="ru">фон, эмпирически</span></span>
+          </div>
+          <div id="p0-tail"></div>
+          <p class="hint" id="s0-tail-text"></p>
+        </div>
+        <div class="card">
+          <div class="card-head"><h3><span lang="en">ARL<sub>0</sub> of the k·σ rule: one false alarm per how many samples</span><span lang="ru">ARL<sub>0</sub> правила k·σ: одна ложная тревога на сколько отсчётов</span></h3></div>
+          <div class="table-wrap"><table id="s0-arl" class="data"></table></div>
+          <p class="hint"><span lang="en">α(k) = 2(1 − Φ(k)); at k = 3, α ≈ 0.0027 and ARL<sub>0</sub> = 1/α ≈ 370: a stable process crosses the 3σ band once per
+            370 samples on average. Waiting for r crossings in a row gives ARL<sub>0</sub> = μ<sub>r</sub>(α) = α<sup>−1</sup> + … + α<sup>−r</sup>
+            (M1 and § 3.10 of the live demo). The row of the current k is highlighted.</span>
+            <span lang="ru">α(k) = 2(1 − Φ(k)); при k = 3 α ≈ 0,0027 и ARL<sub>0</sub> = 1/α ≈ 370: стабильный процесс пересекает полосу 3σ в среднем
+            раз на 370 отсчётов. Если ждать r пересечений подряд, ARL<sub>0</sub> = μ<sub>r</sub>(α) = α<sup>−1</sup> + … + α<sup>−r</sup>
+            (M1 и § 3.10 живого демо). Строка текущего k выделена.</span></p>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h3><span lang="en">How to decide: an anomaly of the noise, or an extreme value?</span><span lang="ru">Как решить: аномалия шума или экстремальное значение?</span></h3></div>
+        <ol class="steps">
+          <li><b>z<sub>t</sub> = |x<sub>t</sub> − m| / σ</b>
+            <span lang="en">standardise; m and σ belong to the background (section 3 uses the baseline median and MAD)</span><span lang="ru">стандартизация; m и σ относятся к фону (в разделе 3 — медиана и MAD фона)</span></li>
+          <li><b>u = Q<sub>q</sub>(z<sub>1…B</sub>), &nbsp; y = z − u &gt; 0</b>
+            <span lang="en">tail threshold on the baseline only, then frozen</span><span lang="ru">порог хвоста только по фону, затем фиксируется</span></li>
+          <li><b>(ξ̂, σ̂) = argmax Σ log GPD(y; ξ, σ)</b>
+            <span lang="en">maximum-likelihood fit of the generalised Pareto law to the excesses</span><span lang="ru">подгонка обобщённого закона Парето к превышениям методом максимального правдоподобия</span></li>
+          <li><b>P̂(z) = (1 − q)·[1 + ξ̂(z − u)/σ̂]<sup>−1/ξ̂</sup></b>
+            <span lang="en">tail probability of a candidate value z; its return period is 1/P̂(z) samples</span><span lang="ru">хвостовая вероятность кандидата z; его период повторяемости — 1/P̂(z) отсчётов</span></li>
+          <li><b>π(z) = 1 − (1 − P̂(z))<sup>N</sup></b>
+            <span lang="en">chance that noise alone reaches z somewhere in N test samples (max of N → GEV)</span><span lang="ru">вероятность, что один шум достигнет z где-то среди N тестовых отсчётов (максимум N → GEV)</span></li>
+          <li><b>π(z) &lt; a &nbsp;⇔&nbsp; z &gt; q<sub>EVT</sub> = u + GPD<sup>−1</sup>((p − q)/(1 − q)), p = (1 − a)<sup>1/N</sup></b>
+            <span lang="en">extreme value: the background cannot explain it at level a; otherwise it is an ordinary anomaly of the noise</span><span lang="ru">экстремальное значение: фон не объясняет его на уровне a; иначе это обычная аномалия шума</span></li>
+        </ol>
+        <div class="note-grid">
+          <div class="note"><b><span lang="en">A 3σ anomaly is expected</span><span lang="ru">Аномалия 3σ ожидаема</span></b>
+            <span lang="en">In n Gaussian samples about n·α(k) values fall outside ±kσ: 5.4 per 2000 at k = 3. Counting them tells you that the noise is
+              Gaussian, not that something happened.</span>
+            <span lang="ru">Среди n гауссовых отсчётов около n·α(k) значений выходят за ±kσ: 5,4 на 2000 при k = 3. Их число говорит о том, что шум
+              гауссов, а не о том, что что-то произошло.</span></div>
+          <div class="note serious"><b><span lang="en">An extreme value depends on N</span><span lang="ru">Экстремальность зависит от N</span></b>
+            <span lang="en">The longer the record, the higher the largest noise value: for a Gaussian max ≈ √(2 ln N). So the EVT level q<sub>EVT</sub>
+              grows with N, while the 3σ band does not.</span>
+            <span lang="ru">Чем длиннее запись, тем больше наибольшее значение шума: для гаусса max ≈ √(2 ln N). Поэтому уровень EVT q<sub>EVT</sub>
+              растёт с N, а полоса 3σ — нет.</span></div>
+          <div class="note good"><b><span lang="en">The shape ξ tells the tail type</span><span lang="ru">Форма ξ говорит о типе хвоста</span></b>
+            <span lang="en">Gaussian noise has ξ = 0 (Gumbel domain). A finite threshold gives ξ̂ slightly below 0 and a too low q<sub>EVT</sub>; the
+              “ξ = 0” option fixes the shape at its theoretical value. ξ̂ &gt; 0 would mean a heavy (Pareto) tail.</span>
+            <span lang="ru">У гауссова шума ξ = 0 (область Гумбеля). Конечный порог даёт ξ̂ чуть ниже 0 и слишком низкий q<sub>EVT</sub>; вариант
+              «ξ = 0» фиксирует форму на теоретическом значении. ξ̂ &gt; 0 означал бы тяжёлый хвост (Парето).</span></div>
+        </div>
+        <div class="scenario-row" style="margin-top:12px">
+          <button type="button" class="btn" id="s0-repeat"><span lang="en">Repeat on 200 fresh noise records</span><span lang="ru">Повторить на 200 новых записях шума</span></button>
+          <span class="stat" id="s0-repeat-stat"></span>
+        </div>
+      </div>
+    </div>
+    <aside class="side">
+      <div class="card controls">
+        <div class="ctl-head"><h3><span lang="en">Gaussian noise</span><span lang="ru">Гауссов шум</span></h3></div>
+        <div class="ctl" data-k="intro.m" data-min="-5" data-max="5" data-step="0.1" data-en="Mean m" data-ru="Среднее m"></div>
+        <div class="ctl" data-k="intro.sigma" data-min="0.1" data-max="3" data-step="0.1" data-en="Standard deviation σ" data-ru="Стандартное отклонение σ"></div>
+        <div class="ctl" data-k="intro.n" data-min="500" data-max="10000" data-step="100" data-en="Length n" data-ru="Длина n"></div>
+        <div class="ctl" data-k="intro.seed" data-type="number" data-min="0" data-max="99999" data-step="1" data-en="Seed" data-ru="Seed"></div>
+        <div class="ctl-head"><h3><span lang="en">Band</span><span lang="ru">Полоса</span></h3></div>
+        <div class="ctl" data-k="intro.k" data-min="1.5" data-max="5" data-step="0.1" data-en="Band half-width k (in σ)" data-ru="Полуширина полосы k (в σ)"></div>
+        <div class="ctl-head"><h3><span lang="en">Real event</span><span lang="ru">Реальное событие</span></h3><div class="ctl" data-k="intro.event" data-type="toggle"></div></div>
+        <div class="ctl" data-k="intro.amp" data-min="2" data-max="12" data-step="0.5" data-en="Burst amplitude A (in σ)" data-ru="Амплитуда всплеска A (в σ)"></div>
+        <p class="hint"><span lang="en">Adds A·σ·e<sup>−(t − t₀)/τ</sup> at t₀ = 0.8n for 1.5 % of the record: a short burst that does not come from the noise.</span>
+          <span lang="ru">Добавляет A·σ·e<sup>−(t − t₀)/τ</sup> в t₀ = 0,8n на 1,5 % записи: короткий всплеск, который не порождён шумом.</span></p>
+        <div class="ctl-head"><h3>POT / GPD</h3></div>
+        <div class="ctl" data-k="intro.baselineShare" data-min="0.3" data-max="0.75" data-step="0.05" data-en="Baseline share B/n" data-ru="Доля фона B/n"></div>
+        <div class="ctl" data-k="intro.q" data-min="0.8" data-max="0.99" data-step="0.01" data-en="Tail quantile q" data-ru="Квантиль хвоста q"></div>
+        <div class="ctl" data-k="intro.a" data-min="0.01" data-max="0.5" data-step="0.01" data-en="Level a (false extreme per test part)" data-ru="Уровень a (ложный экстремум на тест)"></div>
+        <div class="ctl" data-k="intro.tail" data-type="seg" data-options="fit:fitted ξ̂|fit:подогнанный ξ̂;gumbel:ξ = 0 (Gaussian)|gumbel:ξ = 0 (гаусс)" data-en="Tail shape" data-ru="Форма хвоста"></div>
+        <button type="button" class="btn" data-reset="intro"><span lang="en">Reset</span><span lang="ru">Сбросить</span></button>
+      </div>
+    </aside>
+  </div>
+</section>
 
 <!-- ============================================================== 1 SIGNAL -->
 <section class="sec" id="s1" data-section="s1">

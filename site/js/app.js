@@ -1,5 +1,6 @@
 import * as C from "./core.js";
 import { LinePlot, BarPlot, Heatmap, RingGraph, fmt, color } from "./charts.js";
+import { noiseVsExtreme, repeatDecision, twoSidedTail, muR, gpdTail } from "./evt_basics.js";
 
 const $ = (id) => document.getElementById(id);
 const root = document.documentElement;
@@ -23,6 +24,7 @@ const el = (tag, cls, text) => {
 // a ring neighbour at persistence 2).
 const DEFAULTS = {
   case: "nd",
+  intro: { m: 0, sigma: 1, n: 2000, seed: 1, k: 3, event: false, amp: 6, baselineShare: 0.6, q: 0.95, a: 0.05, tail: "fit" },
   sig: {
     n: 1500, seed: 42, periods: [300, 97, 41], amplitudes: [1, 0.6, 0.3], phases: [0, 0.3, 0.6],
     sigma: 0.3, hurst: 0.75, magnitude: 8, onset: 1000, duration: 150, envelope: "exp",
@@ -206,6 +208,7 @@ function commit(key, value) {
   if (path.startsWith("evalb.")) { syncControls(); evalDirty = true; invalidate("s6"); return; }
   if (path.startsWith("train.")) { syncControls(); return; }
   if (path.startsWith("tg.")) { syncControls(); invalidate("s8"); return; }
+  if (path.startsWith("intro.")) { syncControls(); s0Repeat = null; invalidate("s0"); return; }
   clampState();
   syncControls();
   applyCase();
@@ -263,6 +266,163 @@ function table(target, head, rows, highlight = () => false) {
   t.append(thead, tbody);
 }
 const argmax = (a) => Array.from(a).reduce((best, v, i, arr) => (v > arr[best] ? i : best), 0);
+
+// ============================================================ 0 — what EVT is
+const p0 = {
+  series: new LinePlot("p0-series", { height: 230 }),
+  collected: new LinePlot("p0-collected", { height: 200 }),
+  tail: new LinePlot("p0-tail", { height: 230 }),
+};
+const getIntro = memo((o) => noiseVsExtreme(o));
+let s0Repeat = null;
+const verdict = (e) => (e.extreme ? L("EVT extreme", "экстремум EVT") : L("noise anomaly", "аномалия шума"));
+const dotColor = (e) => (e.extreme ? "--critical" : "--series-2");
+renderers.s0 = () => {
+  const o = state.intro, d = getIntro(o), { m, sigma, k } = o;
+  const ex = d.exceed, extremes = ex.filter((e) => e.extreme), test = ex.filter((e) => !e.inBaseline);
+  const qx = d.qEvt;
+
+  const tiles = $("s0-tiles");
+  tiles.replaceChildren(
+    tile(L(`Outside m ± ${fmt(k, 1)}σ`, `За m ± ${fmt(k, 1)}σ`), String(ex.length),
+      L(`expected n·α = ${fmt(d.expectedOutside, 1)} ± ${fmt(d.sdOutside, 1)}`, `ожидается n·α = ${fmt(d.expectedOutside, 1)} ± ${fmt(d.sdOutside, 1)}`)),
+    tile("α(k) = P(|Z| > k)", fmt(d.alpha, 4), L(`ARL₀ = 1/α = ${fmt(d.arl0Band, 0)} samples`, `ARL₀ = 1/α = ${fmt(d.arl0Band, 0)} отсчётов`)),
+    tile(L("GPD of the baseline", "GPD фона"), `ξ̂ = ${fmt(d.fit.shape, 3)}`,
+      L(`σ̂ = ${fmt(d.fit.scale, 3)}, u = ${fmt(d.u, 2)}, ${d.excessCount} excesses`, `σ̂ = ${fmt(d.fit.scale, 3)}, u = ${fmt(d.u, 2)}, превышений: ${d.excessCount}`)),
+    tile(L("EVT level q_EVT (in σ)", "Уровень EVT q_EVT (в σ)"), fmt(qx, 2),
+      L(`p = (1 − a)^(1/N) = ${fmt(d.p, 6)}, N = ${d.N}`, `p = (1 − a)^(1/N) = ${fmt(d.p, 6)}, N = ${d.N}`)),
+    tile(L("EVT extremes in the test part", "Экстремумы EVT в тесте"), String(extremes.filter((e) => !e.inBaseline).length),
+      L(`of ${test.length} anomalies after the baseline`, `из ${test.length} аномалий после фона`), extremes.some((e) => !e.inBaseline) ? (o.event ? "ok" : "bad") : (o.event ? "bad" : "ok")),
+  );
+
+  // Series with the bands.
+  const upper = (c) => m + c * sigma, lower = (c) => m - c * sigma;
+  const points = ex.map((e) => ({ x: e.t, y: e.x, color: dotColor(e), r: e.extreme ? 4 : 3.5 }));
+  const bands = [{ x0: 0, x1: d.B, color: "--band-neutral" }];
+  if (d.onset != null) bands.push({ x0: d.onset, x1: d.onset + d.duration, color: "--band" });
+  p0.series.update({
+    n: d.n, series: [{ y: d.x, color: "--series-1", width: 1 }], points, bands,
+    hlines: [
+      { y: m, color: "--axis" },
+      { y: upper(k), color: "--ink-2", dash: [5, 4], label: `m + ${fmt(k, 1)}σ` },
+      { y: lower(k), color: "--ink-2", dash: [5, 4], label: `m − ${fmt(k, 1)}σ`, below: true },
+      { y: upper(qx), color: "--critical", label: `m + q_EVT·σ` },
+      { y: lower(qx), color: "--critical", label: `m − q_EVT·σ`, below: true },
+    ],
+    vlines: [{ x: d.B, color: "--muted", dash: [3, 3], label: `B = ${d.B}` }],
+    xLabel: L("sample t", "отсчёт t"),
+    tooltip: (i) => {
+      const z = d.z[i], out = z > k;
+      return {
+        title: `t = ${i}${i < d.B ? L(" · baseline", " · фон") : ""}`,
+        rows: [
+          { value: fmt(d.x[i], 3), label: "x", color: "--series-1" },
+          { value: fmt(z, 2), label: "|z| = |x − m|/σ" },
+          { value: out ? (z > qx ? L("EVT extreme", "экстремум EVT") : L("anomaly", "аномалия")) : L("inside the band", "внутри полосы"), label: "" },
+        ],
+      };
+    },
+  });
+  const share = (ex.length / d.n) * 100;
+  $("s0-series-text").textContent = L(
+    `${ex.length} of ${d.n} values (${fmt(share, 2)} %) lie outside m ± ${fmt(k, 1)}σ; a Gaussian predicts ${fmt(d.alpha * 100, 2)} %. ` +
+      `${extremes.length ? `${extremes.length} of them are above the EVT level ${fmt(qx, 2)}σ.` : `None of them reaches the EVT level ${fmt(qx, 2)}σ: they are all anomalies of the noise.`}`,
+    `${ex.length} из ${d.n} значений (${fmt(share, 2)} %) лежат за m ± ${fmt(k, 1)}σ; гауссов закон предсказывает ${fmt(d.alpha * 100, 2)} %. ` +
+      `${extremes.length ? `${extremes.length} из них выше уровня EVT ${fmt(qx, 2)}σ.` : `Ни одно не достигает уровня EVT ${fmt(qx, 2)}σ: все они — аномалии шума.`}`,
+  );
+
+  // Collected exceedances.
+  const zmax = Math.max(qx, k, ...ex.map((e) => e.z));
+  const exTip = (i) => {
+    const e = ex[i];
+    if (!e) return null;
+    return {
+      title: `t = ${e.t}${e.inBaseline ? L(" · baseline", " · фон") : ""}${e.fromEvent ? L(" · burst", " · всплеск") : ""}`,
+      rows: [
+        { value: fmt(e.z, 2), label: "|z|", color: dotColor(e) },
+        { value: fmt(e.tailNormal, 3), label: L("Gaussian P(|Z| > z)", "гаусс P(|Z| > z)") },
+        { value: fmt(e.tailGpd, 3), label: L("GPD P̂(z)", "GPD P̂(z)") },
+        { value: fmt(e.pi, 3), label: L("π: noise reaches it in N", "π: шум достигнет за N") },
+        { value: verdict(e), label: "" },
+      ],
+    };
+  };
+  p0.collected.update({
+    n: Math.max(1, ex.length), series: [], xDomain: [-0.5, Math.max(ex.length - 0.5, 0.5)], yDomain: [k - 0.15, zmax + 0.35],
+    points: ex.map((e, i) => ({ x: i, y: e.z, color: dotColor(e), r: 4.5 })),
+    hlines: [
+      { y: k, color: "--ink-2", dash: [5, 4], label: `k = ${fmt(k, 1)}`, side: "left" },
+      { y: k + 1 / k, color: "--muted", dash: [2, 3], label: L(`k + 1/k: mean noise overshoot`, `k + 1/k: среднее превышение шума`), side: "left" },
+      { y: qx, color: "--critical", label: `q_EVT = ${fmt(qx, 2)}` },
+    ],
+    xFormat: (v) => (Number.isInteger(v) && ex[v] ? `t=${ex[v].t}` : ""),
+    tooltip: exTip,
+  });
+  const meanOver = ex.length ? ex.reduce((s, e) => s + e.z - k, 0) / ex.length : NaN;
+  $("s0-collected-stat").textContent = L(
+    `mean overshoot ${fmt(meanOver, 2)}σ (Gaussian ≈ ${fmt(1 / k, 2)}σ)`,
+    `среднее превышение ${fmt(meanOver, 2)}σ (гаусс ≈ ${fmt(1 / k, 2)}σ)`,
+  );
+  table("s0-table",
+    ["t", "x", "|z|", L("part", "часть"), L("Gaussian tail", "гаусс. хвост"), "P̂(z)", "N·P̂", "π", L("verdict", "вердикт")],
+    ex.map((e) => [String(e.t), fmt(e.x, 3), fmt(e.z, 2), e.inBaseline ? L("baseline", "фон") : L("test", "тест"),
+      fmt(e.tailNormal, 3), fmt(e.tailGpd, 3), fmt(e.expected, 2), fmt(e.pi, 3), { text: verdict(e), cls: e.extreme ? "best" : "" }]),
+    (r) => ex[r].extreme);
+
+  // Tail on a log scale.
+  const zTop = zmax + 0.5, G = 160, grid = Array.from({ length: G }, (_, i) => d.u + ((zTop - d.u) * i) / (G - 1));
+  const floor = Math.min(1e-7, (1 - d.p) / 10);
+  const gpdLine = grid.map((z) => { const v = gpdTail(z, d.u, o.q, d.fit.shape, d.fit.scale); return v > 0 ? v : NaN; });
+  const gaussLine = grid.map((z) => twoSidedTail(z));
+  const clampY = (v) => Math.max(floor, v || floor);
+  p0.tail.update({
+    n: G, x: (i) => grid[i], logY: true, yDomain: [floor, 1 - o.q],
+    series: [{ y: gpdLine, color: "--series-1", width: 2 }, { y: gaussLine, color: "--ink-2", width: 1.25, dash: [5, 4] }],
+    points: [
+      ...d.survival.filter((_, i) => i % Math.max(1, Math.floor(d.survival.length / 80)) === 0).map((s) => ({ x: s.z, y: s.s, color: "--muted", r: 2.5 })),
+      ...test.map((e) => ({ x: e.z, y: clampY(e.tailGpd), color: dotColor(e), r: 4 })),
+    ],
+    hlines: [{ y: 1 - d.p, color: "--critical", dash: [4, 3], label: `1 − p ≈ a/N = ${fmt(1 - d.p, 2)}` }],
+    vlines: [{ x: k, color: "--ink-2", dash: [5, 4], label: `k` }, { x: qx, color: "--critical", label: "q_EVT", row: 1 }],
+    xLabel: "z", xFormat: (v) => fmt(v, 1),
+    tooltip: (i) => ({ title: `z = ${fmt(grid[i], 2)}`, rows: [
+      { value: fmt(gpdLine[i], 3), label: "GPD P̂", color: "--series-1" },
+      { value: fmt(gaussLine[i], 3), label: L("Gaussian", "гаусс"), color: "--ink-2" },
+      { value: fmt(Number.isFinite(gpdLine[i]) ? 1 / gpdLine[i] : Infinity, 0), label: L("return period, samples", "период повторяемости, отсчётов") },
+    ] }),
+  });
+  const trueQ = (() => { let lo = 0, hi = 12; for (let i = 0; i < 60; i++) { const mid = (lo + hi) / 2; if (twoSidedTail(mid) > 1 - d.p) lo = mid; else hi = mid; } return lo; })();
+  $("s0-tail-text").textContent = L(
+    `Below the red dashed line a value is rarer than a/N per sample: noise reaches it in the test part with probability < a. ` +
+      `With the exact Gaussian tail q_EVT would be ${fmt(trueQ, 2)}σ; the fitted GPD gives ${fmt(qx, 2)}σ${d.fit.shape < -0.02 ? " (ξ̂ < 0 bends the tail down too early)" : ""}.`,
+    `Ниже красной пунктирной линии значение реже, чем a/N на отсчёт: шум достигает его в тестовой части с вероятностью < a. ` +
+      `По точному гауссову хвосту q_EVT был бы ${fmt(trueQ, 2)}σ; подогнанная GPD даёт ${fmt(qx, 2)}σ${d.fit.shape < -0.02 ? " (ξ̂ < 0 слишком рано загибает хвост вниз)" : ""}.`,
+  );
+
+  // ARL₀ table of the kσ rule.
+  const ks = [...new Set([2, 2.5, 3, 3.5, 4, +k.toFixed(1)])].sort((a, b) => a - b);
+  table("s0-arl", ["k", "α(k)", "r = 1", "r = 2", "r = 3"],
+    ks.map((kk) => { const al = twoSidedTail(kk); return [fmt(kk, 1), fmt(al, 4), ...[1, 2, 3].map((r) => fmt(muR(al, r), 0))]; }),
+    (r) => Math.abs(ks[r] - k) < 1e-9);
+
+  $("s0-repeat-stat").textContent = s0Repeat
+    ? L(
+      `${s0Repeat.draws} records: ±${fmt(k, 1)}σ crossed ${fmt(s0Repeat.band, 1)} times per record; a false EVT extreme in ${pct(s0Repeat.falseRate)} of event-free records (nominal ${pct(o.a)})` +
+        (s0Repeat.hitRate != null ? `; the burst called extreme in ${pct(s0Repeat.hitRate)}.` : "."),
+      `${s0Repeat.draws} записей: ±${fmt(k, 1)}σ пересечена ${fmt(s0Repeat.band, 1)} раз на запись; ложный экстремум EVT в ${pct(s0Repeat.falseRate)} записей без события (номинально ${pct(o.a)})` +
+        (s0Repeat.hitRate != null ? `; всплеск назван экстремумом в ${pct(s0Repeat.hitRate)}.` : "."),
+    )
+    : L("Checks the level a: how often pure noise produces a false EVT extreme.", "Проверяет уровень a: как часто чистый шум даёт ложный экстремум EVT.");
+};
+$("s0-repeat").addEventListener("click", () => {
+  const b = $("s0-repeat");
+  b.disabled = true;
+  $("s0-repeat-stat").textContent = L("running…", "считаю…");
+  setTimeout(() => {
+    try { s0Repeat = repeatDecision(state.intro, 200); } finally { b.disabled = false; }
+    invalidate("s0");
+  }, 20);
+});
 
 // ============================================================ 1 — signal
 const p1 = {
@@ -1195,6 +1355,7 @@ renderers.s8 = () => {
 // ------------------------------------------------------------ resets
 document.querySelectorAll("[data-reset]").forEach((b) => b.addEventListener("click", () => {
   const what = b.dataset.reset;
+  if (what === "intro") { state.intro = structuredClone(DEFAULTS.intro); s0Repeat = null; }
   if (what === "sig") state.sig = structuredClone(DEFAULTS.sig);
   if (what === "nd") state.nd = structuredClone(DEFAULTS.nd);
   if (what === "evt") { state.evt1 = structuredClone(DEFAULTS.evt1); state.evtN = structuredClone(DEFAULTS.evtN); state.graph = structuredClone(DEFAULTS.graph); }

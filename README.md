@@ -45,7 +45,10 @@ The guide ([site/](site/)) uses JavaScript ports of `graph_evt_agent` and `data_
 ([site/js/core.js](site/js/core.js)); only the random generator differs from numpy. The five dependence measures of
 Graph-EVT-agent (`corr`, `partial`, `xcorr`, `pwxcorr`, `granger`; section 7 and the graph selector) are in
 [site/js/graph_methods.js](site/js/graph_methods.js); `node tests/graph_methods_port_check.mjs` compares them with the
-Python library on a fixed input (fixture made by `tests/make_graph_reference.py`). The Explorer
+Python library on a fixed input (fixture made by `tests/make_graph_reference.py`). Section 0 (“What EVT is”,
+[site/js/evt_basics.js](site/js/evt_basics.js)) takes Gaussian noise with parameters m and σ, collects the values
+outside ±kσ and fits a generalised Pareto law (POT/GPD) on the baseline. It then shows that these values are ordinary
+anomalies of the noise and not extreme values in the EVT sense, unless a real burst is added. The Explorer
 ([site/kuramoto/](site/kuramoto/)) runs the repository's own `data_generator.py` via Pyodide.
 [.github/workflows/pages.yml](.github/workflows/pages.yml) deploys both
 (Settings → Pages → Source: **GitHub Actions**). Local preview from the repository root:

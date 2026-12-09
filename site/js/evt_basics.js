@@ -1,0 +1,107 @@
+// Section 0: a 3σ exceedance of Gaussian noise versus an extreme value in the
+// sense of EVT. Pure functions, no DOM; the page draws what noiseVsExtreme returns.
+import { makeRng, quantile, gpdFit, gpdPpf } from "./core.js";
+
+/** Complementary error function (Numerical Recipes erfcc, |relative error| < 1.2e-7). */
+export function erfc(x) {
+  const z = Math.abs(x), t = 1 / (1 + 0.5 * z);
+  const r = t * Math.exp(-z * z - 1.26551223 + t * (1.00002368 + t * (0.37409196 + t * (0.09678418 + t * (-0.18628806 +
+    t * (0.27886807 + t * (-1.13520398 + t * (1.48851587 + t * (-0.82215223 + t * 0.17087277)))))))));
+  return x >= 0 ? r : 2 - r;
+}
+/** α(k) = P(|Z| > k) for Z ~ N(0, 1): the share of pure noise outside m ± kσ. */
+export const twoSidedTail = (k) => erfc(k / Math.SQRT2);
+
+/** μ_r(p) = p^-1 + … + p^-r: mean number of samples until the first run of r exceedances (M1 of the live demo). */
+export function muR(p, r) {
+  let s = 0;
+  for (let j = 1; j <= r; j++) s += p ** -j;
+  return s;
+}
+
+/** Tail probability P(Z > z) from a GPD fitted to the excesses over u (u is the q-quantile). */
+export function gpdTail(z, u, q, shape, scale) {
+  if (z <= u) return NaN;
+  const y = z - u;
+  if (Math.abs(shape) < 1e-9) return (1 - q) * Math.exp(-y / scale);
+  const t = 1 + shape * y / scale;
+  return t <= 0 ? 0 : (1 - q) * t ** (-1 / shape);
+}
+
+/**
+ * x_t = m + σ ε_t (+ optional burst). The ±kσ band uses the parameters m, σ.
+ * EVT: z_t = |x_t − m| / σ; u = q-quantile of z on the baseline [0, B); GPD on z − u;
+ * q_EVT = u + GPD⁻¹((p − q)/(1 − q)) with p = (1 − a)^(1/N); for every exceedance of the band:
+ * P̂(z) from the GPD, the expected count N·P̂ on the test part and
+ * π = 1 − (1 − P̂)^N, the chance that noise alone reaches z somewhere in the test part.
+ */
+export function noiseVsExtreme(o) {
+  const { n, m, sigma, k, seed, event, amp, q, a } = o;
+  const rng = makeRng(seed, "evt-basics");
+  const B = Math.floor(n * o.baselineShare);
+  const onset = Math.floor(n * 0.8), duration = Math.max(6, Math.round(n * 0.015));
+  const tau = duration / 3;
+  const noise = new Float64Array(n), burst = new Float64Array(n), x = new Float64Array(n), z = new Float64Array(n);
+  for (let t = 0; t < n; t++) {
+    noise[t] = sigma * rng.normal();
+    if (event && t >= onset && t < onset + duration) burst[t] = amp * sigma * Math.exp(-(t - onset) / tau);
+    x[t] = m + noise[t] + burst[t];
+    z[t] = Math.abs(x[t] - m) / sigma;
+  }
+  const alpha = twoSidedTail(k);
+
+  // POT/GPD on the baseline only, then frozen.
+  const base = z.slice(0, B);
+  const u = quantile(base, q);
+  const excess = Array.from(base).filter((v) => v > u).map((v) => v - u);
+  // "gumbel": ξ = 0, the domain of attraction of the Gaussian; the MLE of the scale is then the mean excess.
+  const meanExcess = excess.reduce((acc, v) => acc + v, 0) / Math.max(1, excess.length);
+  const fit = excess.length < 5 ? { shape: 0, scale: 1 } : o.tail === "gumbel" ? { shape: 0, scale: meanExcess } : gpdFit(excess);
+  const N = n - B;
+  // p is chosen so that noise alone exceeds q_EVT somewhere in the N test samples with probability a.
+  const p = (1 - a) ** (1 / N);
+  const qEvt = u + gpdPpf((p - q) / (1 - q), fit.shape, fit.scale);
+
+  const exceed = [];
+  for (let t = 0; t < n; t++) {
+    if (z[t] <= k) continue;
+    const tailGpd = gpdTail(z[t], u, q, fit.shape, fit.scale);
+    const tailNormal = twoSidedTail(z[t]);
+    exceed.push({
+      t, x: x[t], z: z[t], inBaseline: t < B, fromEvent: burst[t] > 0,
+      tailGpd, tailNormal,
+      expected: N * tailGpd,
+      pi: 1 - (1 - tailGpd) ** N,
+      extreme: z[t] > qEvt,
+    });
+  }
+  // Empirical survival of the baseline above u, thinned for drawing.
+  const sorted = Array.from(base).filter((v) => v > u).sort((a, b) => b - a);
+  const survival = sorted.map((v, i) => ({ z: v, s: (i + 1) / B }));
+  return {
+    n, B, N, onset: event ? onset : null, duration, x, z, burst, alpha, u, qEvt, fit, excessCount: excess.length, meanExcess,
+    exceed, survival, p,
+    expectedOutside: n * alpha, sdOutside: Math.sqrt(n * alpha * (1 - alpha)),
+    arl0Band: 1 / alpha, arl0Evt: 1 / (1 - p),
+  };
+}
+
+/**
+ * Repeat the decision on `draws` fresh noise records with the current settings.
+ * falseRate: share of event-free records where some test sample is called an EVT extreme (nominal: a).
+ * band: mean number of ±kσ exceedances per record. hitRate: share of records with the burst where it is called extreme.
+ */
+export function repeatDecision(o, draws = 200) {
+  let falseCalls = 0, band = 0, hits = 0;
+  for (let i = 0; i < draws; i++) {
+    const seed = `${o.seed}-mc-${i}`;
+    const clean = noiseVsExtreme({ ...o, seed, event: false });
+    band += clean.exceed.length;
+    if (clean.exceed.some((e) => e.extreme && !e.inBaseline)) falseCalls++;
+    if (o.event) {
+      const withEvent = noiseVsExtreme({ ...o, seed, event: true });
+      if (withEvent.exceed.some((e) => e.extreme && e.fromEvent)) hits++;
+    }
+  }
+  return { draws, falseRate: falseCalls / draws, band: band / draws, hitRate: o.event ? hits / draws : null };
+}
