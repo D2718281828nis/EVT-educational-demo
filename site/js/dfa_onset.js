@@ -328,3 +328,63 @@ export function runMethods(x, evt, c) {
     e: [eith.alarmTime, eith.detected ? refineOnset(x, eith, evt, c).onsetTime : null],
   };
 }
+
+// ------------------------------------------------------------------ the Hurst exponent and DFA
+export const HURST_GRID = [0.3, 0.35, 0.4, 0.45, 0.5, 0.55, 0.6, 0.65, 0.7, 0.75, 0.8, 0.85, 0.9, 0.95];
+/**
+ * Monte Carlo of one DFA window under a burst with Hurst exponent H.
+ * Pure fGn η^H: mean log F(s) per scale and α (DFA recovers α ≈ H; F(s) ∝ s^H).
+ * Window e = ε + M·η^H (white ε, as after whitening): effect size of each statistic against the
+ * event-free window ε, |med S(burst) − med S(ε)| / (1.4826 MAD S(ε)) — the D_t a full window of the
+ * burst would reach. Amplitude sees only the per-sample variance 1 + M², which does not depend on H.
+ */
+export function dfaVersusHurst({ window, scales, magnitude, draws = 240, seed = 0 }) {
+  const rng = makeRng(seed, "dfa-vs-hurst", window, scales.join(","));
+  const stats = (gen) => {
+    const fl = [], al = [], logF = scales.map(() => 0);
+    for (let i = 0; i < draws; i++) {
+      const r = windowDfa(gen(), scales, "both");
+      fl.push(r.stat[0]); al.push(r.stat[1]);
+      r.logF.forEach((v, k) => { logF[k] += v / draws; });
+    }
+    return { fl, al, logF };
+  };
+  const robust = (arr) => { const m = median(arr); return { m, s: Math.max(1.4826 * median(arr.map((v) => Math.abs(v - m))), 1e-9) }; };
+  const white = stats(() => Float64Array.from({ length: window }, () => rng.normal()));
+  const wf = robust(white.fl), wa = robust(white.al);
+  return HURST_GRID.map((H) => {
+    const pure = stats(() => fractionalGaussianNoise(window, H, rng));
+    const burst = stats(() => { const eta = fractionalGaussianNoise(window, H, rng); return Float64Array.from(eta, (v) => rng.normal() + magnitude * v); });
+    const a = robust(pure.al);
+    return {
+      H, logF: pure.logF, alphaMean: a.m, alphaSd: a.s,
+      effectFluct: Math.abs(median(burst.fl) - wf.m) / wf.s,
+      effectAlpha: Math.abs(median(burst.al) - wa.m) / wa.s,
+    };
+  });
+}
+
+/**
+ * One cell of the H sweep: `seeds` Hurst bursts with H = 0.5 + ΔH (ΔH < 0 is anti-persistent),
+ * methods a–e. Per method: detection (alarm ≥ t*), errors |t̂ − t*| of the detected runs, within ±16.
+ * The baseline is identical for every H with the same seed (the burst is drawn last), so the
+ * thresholds q_EVT and q_D do not change along the sweep — only the event does.
+ */
+export function hurstSweepCell({ hurst, magnitude, rise = 4, background = "periodic", evt, c, seeds = 16, seed0 = 0 }) {
+  const out = { a: [], b: [], c: [], d: [], e: [] };
+  for (let s = seed0; s < seed0 + seeds; s++) {
+    const ep = hurstBurst({ magnitude, deltaHurst: hurst - 0.5, rise, background, seed: s });
+    const res = runMethods(ep.x, evt, c);
+    for (const m of Object.keys(out)) {
+      const [alarm, est] = res[m];
+      out[m].push(alarm == null || alarm < ep.onset || est == null ? null : Math.abs(est - ep.onset));
+    }
+  }
+  const summary = {};
+  for (const [m, errs] of Object.entries(out)) {
+    const hit = errs.filter((v) => v != null).sort((p, q) => p - q);
+    summary[m] = { detection: hit.length / seeds, median: hit.length ? 0.5 * (hit[Math.floor((hit.length - 1) / 2)] + hit[Math.ceil((hit.length - 1) / 2)]) : NaN,
+      within: errs.filter((v) => v != null && v <= 16).length / seeds };
+  }
+  return summary;
+}

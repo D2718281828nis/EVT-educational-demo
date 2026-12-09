@@ -1,6 +1,7 @@
 import * as C from "./core.js";
 import { LinePlot, BarPlot, Heatmap, RingGraph, fmt, color } from "./charts.js";
-import { DFA_DEFAULTS, minBaseline, detectDfa, refineOnset, energyCusumOnset, windowDfa, hurstBurst, shortPulse, runMethods } from "./dfa_onset.js";
+import { DFA_DEFAULTS, minBaseline, detectDfa, refineOnset, energyCusumOnset, windowDfa, hurstBurst, shortPulse, runMethods,
+  HURST_GRID, dfaVersusHurst, hurstSweepCell, fractionalGaussianNoise } from "./dfa_onset.js";
 import { noiseVsExtreme, repeatDecision, twoSidedTail, muR, gpdTail, normalSf, reciprocalHazard, penultimateShape, gaussianMeanExcess, gpdSurvival, normalPdf, bulkAnomalyExtreme } from "./evt_basics.js";
 
 const $ = (id) => document.getElementById(id);
@@ -31,6 +32,7 @@ const DEFAULTS = {
   dec: { z: 4, logN: 3, a: 0.05, model: "gauss", compare: "lengths", xi: 0.3 },
   don: { source: "hurst", seed: 42, background: "periodic", magnitude: 2, deltaH: 0.4, rise: 4, amplitude: 8, baseline: 400, persistence: 3,
     alarmProbability: 0.999, rule: "either", statistic: "fluctuation", window: "64", scales: "4,8,16", arOrder: 8, lookback: 128, calibration: "bootstrap", refine: true },
+  donH: { hurst: 0.9, metric: "within", method: "e" },
   sig: {
     n: 1500, seed: 42, periods: [300, 97, 41], amplitudes: [1, 0.6, 0.3], phases: [0, 0.3, 0.6],
     sigma: 0.3, hurst: 0.75, magnitude: 8, onset: 1000, duration: 150, envelope: "exp",
@@ -215,6 +217,7 @@ function commit(key, value) {
   if (path.startsWith("evalb.")) { syncControls(); evalDirty = true; invalidate("s6"); return; }
   if (path.startsWith("train.")) { syncControls(); return; }
   if (path.startsWith("tg.")) { syncControls(); invalidate("s8"); return; }
+  if (path.startsWith("donH.")) { syncControls(); invalidate("s9"); return; }
   if (path.startsWith("don.")) {
     if (path === "don.source") state.don.baseline = value === "sig" ? Math.min(800, state.sig.onset) : 400;
     state.don.baseline = Math.max(minBaseline(donConfig(state.don).c), Math.min(state.don.baseline, donMaxBaseline()));
@@ -1854,7 +1857,7 @@ const p9 = {
   contrast: new LinePlot("p9-contrast", { height: 210 }),
   loglog: new LinePlot("p9-loglog", { height: 210 }),
 };
-let donProbe = null, donBench = null;
+let donProbe = null, donBench = null, donSweep = null, donHeat = null;
 function setProbe(i) { donProbe = i; renderDonProbe(); }
 const sgn = (v) => (v == null ? "–" : `${v >= 0 ? "+" : ""}${v}`);
 const errOf = (t, r) => (t == null || r.series.onset == null ? null : t - r.series.onset);
@@ -1942,6 +1945,7 @@ renderers.s9 = () => {
     : L(`Library defaults: scales 4, 8, 16; w = 64; AR(8); bootstrap; rule "either". Minimum baseline here: ${minBaseline(c)}.`, `Умолчания библиотеки: масштабы 4, 8, 16; w = 64; AR(8); бутстрэп; правило «either». Минимальный фон здесь: ${minBaseline(c)}.`);
   renderDonProbe();
   renderDonBench();
+  renderDonHurst();
 };
 function renderDonProbe() {
   const r = getDon(state.don, state.sig), { n, c, B, det, ref, series } = r, roll = det.roll, w = c.window;
@@ -2019,10 +2023,207 @@ $("s9-bench").addEventListener("click", () => {
   setTimeout(step, 20);
 });
 
+// ------------------------------------------------------------ 9 — the Hurst exponent, detailed view
+const SWEEP_H = [0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 0.95], HEAT_M = [4, 3, 2, 1.5, 1, 0.5];
+const METHOD_COLORS = { a: "--series-2", b: "--series-1", c: "--muted", d: "--series-7", e: "--series-3" };
+const METHOD_NAMES = () => ({ a: L("a · amplitude", "a · амплитуда"), b: L("b · a + DFA refine", "b · a + уточнение DFA"), c: L("c · a + CUSUM", "c · a + CUSUM"),
+  d: L("d · DFA alone", "d · только DFA"), e: L("e · either + refine", "e · either + уточнение") });
+const p9h = {
+  paths: new LinePlot("p9h-paths", { height: 190 }),
+  logf: new LinePlot("p9h-logf", { height: 190 }),
+  alpha: new LinePlot("p9h-alpha", { height: 190 }),
+  effect: new LinePlot("p9h-effect", { height: 190 }),
+  sweep: new LinePlot("p9h-sweep", { height: 220 }),
+  heat: new Heatmap("p9h-heat", { height: 230, left: 64 }),
+};
+const getHurstMc = memo((window, scales, magnitude) => dfaVersusHurst({ window, scales, magnitude }));
+const getHurstPaths = memo((hurst, seed) => {
+  const rng = C.makeRng(seed, "hurst-paths");
+  return { white: fractionalGaussianNoise(160, 0.5, rng), eta: fractionalGaussianNoise(160, hurst, rng) };
+});
+/** Settings the sweeps share with the main figure: always the Hurst burst, baseline clamped to its series. */
+function hurstSweepSetup() {
+  const d = structuredClone(state.don), { c } = donConfig(d);
+  const B = Math.max(minBaseline(c), Math.min(d.baseline, 440));
+  return { d, c, evt: { baseline: B, tailQuantile: 0.95, alarmProbability: d.alarmProbability, persistence: d.persistence } };
+}
+const sweepKey = (d) => JSON.stringify([d.magnitude, d.rise, d.background, d.baseline, d.persistence, d.alarmProbability, d.statistic, d.window, d.scales, d.arOrder, d.lookback, d.calibration, d.refine]);
+const metricText = (m, v) => (m === "median" ? fmt(v, 1) : pct(v));
+
+function renderDonHurst() {
+  const h = state.donH, d = state.don, { c } = donConfig(d);
+  const mc = getHurstMc(c.window, c.scales, d.magnitude), H = h.hurst;
+  const gi = HURST_GRID.reduce((b, v, i) => (Math.abs(v - H) < Math.abs(HURST_GRID[b] - H) ? i : b), 0), g = mc[gi];
+  const det = getDon(state.don, state.sig).det, qD = det.dThreshold;
+  const iWhite = HURST_GRID.indexOf(0.5);
+  const mainS = c.statistic === "alpha" ? "effectAlpha" : "effectFluct";
+  const strongest = c.statistic === "both" ? Math.max(g.effectFluct, g.effectAlpha) : g[mainS];
+  $("s9h-stat").textContent = L(`w = ${c.window}, s = ${c.scales.join(", ")}, M = ${fmt(d.magnitude, 2)}`, `w = ${c.window}, s = ${c.scales.join(", ")}, M = ${fmt(d.magnitude, 2)}`);
+  $("s9h-tiles").replaceChildren(
+    tile(L("Burst H", "H всплеска"), fmt(H, 2), H < 0.5 ? L("anti-persistent", "антиперсистентный") : H === 0.5 ? L("white", "белый") : L("persistent", "персистентный")),
+    tile(L("α in one window", "α в одном окне"), `${fmt(g.alphaMean, 2)} ± ${fmt(g.alphaSd, 2)}`, L("median ± robust σ, pure η^H", "медиана ± робастная σ, чистый η^H")),
+    tile(L("log F signal", "сигнал log F"), fmt(g.effectFluct, 1), L(`robust σ; white burst ${fmt(mc[iWhite].effectFluct, 1)}`, `робастных σ; белый всплеск ${fmt(mc[iWhite].effectFluct, 1)}`), g.effectFluct > qD ? "ok" : "bad"),
+    tile(L("α signal", "сигнал α"), fmt(g.effectAlpha, 1), L("robust σ", "робастных σ"), g.effectAlpha > qD ? "ok" : "bad"),
+    tile(L("Threshold q_D", "Порог q_D"), fmt(qD, 2), L("from the main figure", "из основного рисунка")),
+  );
+  const v = $("s9h-verdict");
+  v.classList.toggle("extreme", strongest > qD);
+  v.textContent = strongest > qD && strongest < 1.5 * qD
+    ? L(`With H = ${fmt(H, 2)} a full window of the burst lifts D_t only to ≈ ${fmt(strongest, 1)}, just above q_D = ${fmt(qD, 2)}: DFA sees the event late, after most of the window is filled, and the contrast step is small, so the refined start is often off.`,
+      `При H = ${fmt(H, 2)} полное окно всплеска поднимает D_t лишь до ≈ ${fmt(strongest, 1)}, чуть выше q_D = ${fmt(qD, 2)}: DFA видит событие поздно, когда окно почти заполнено, а ступенька контраста мала, поэтому уточнённое начало часто смещено.`)
+    : strongest > qD
+    ? L(`With H = ${fmt(H, 2)} a full window of the burst lifts D_t to ≈ ${fmt(strongest, 1)} > q_D = ${fmt(qD, 2)}: the DFA detector can see the event, and the onset contrast has a step to find.`,
+      `При H = ${fmt(H, 2)} полное окно всплеска поднимает D_t до ≈ ${fmt(strongest, 1)} > q_D = ${fmt(qD, 2)}: детектор DFA видит событие, и у контраста начала есть ступенька, которую можно найти.`)
+    : L(`With H = ${fmt(H, 2)} a full window of the burst gives only ≈ ${fmt(strongest, 1)} ≤ q_D = ${fmt(qD, 2)}: DFA cannot see this burst, and the start can only come from the amplitude run.`,
+      `При H = ${fmt(H, 2)} полное окно всплеска даёт лишь ≈ ${fmt(strongest, 1)} ≤ q_D = ${fmt(qD, 2)}: DFA не видит этот всплеск, и начало может дать только амплитудная серия.`);
+
+  // ① paths
+  const paths = getHurstPaths(H, d.seed);
+  p9h.paths.update({ n: 160, series: [{ y: paths.white, color: "--muted", width: 1, offset: 3.5 }, { y: paths.eta, color: "--series-3", width: 1.5 }],
+    yTicks: [{ v: 3.5, label: "H = 0.5" }, { v: 0, label: `H = ${fmt(H, 2)}` }], xLabel: L("sample", "отсчёт"),
+    tooltip: (i) => ({ title: `t = ${i}`, rows: [{ value: fmt(paths.white[i], 2), label: "H = 0.5", color: "--muted" }, { value: fmt(paths.eta[i], 2), label: `H = ${fmt(H, 2)}`, color: "--series-3" }] }) });
+  // ② mean log F(s) vs H, one line per scale
+  const nG = HURST_GRID.length, gx = (i) => HURST_GRID[i], hMark = [{ x: H, color: "--ink", dash: [4, 3], label: `H = ${fmt(H, 2)}` }];
+  p9h.logf.update({ n: nG, x: gx, series: c.scales.map((s, k) => ({ y: mc.map((r) => r.logF[k]), color: DON_COLORS[k % 3], width: 2 })),
+    points: c.scales.map((s, k) => ({ x: H, y: g.logF[k], color: DON_COLORS[k % 3], r: 4 })), vlines: hMark, xLabel: "H",
+    tooltip: (i) => ({ title: `H = ${fmt(gx(i), 2)}`, rows: c.scales.map((s, k) => ({ value: fmt(mc[i].logF[k], 3), label: `log F(${s})`, color: DON_COLORS[k % 3] })) }) });
+  // ③ α vs H
+  p9h.alpha.update({ n: nG, x: gx, series: [
+    { y: HURST_GRID, color: "--muted", width: 1, dash: [3, 3] },
+    { y: mc.map((r) => r.alphaMean + r.alphaSd), color: "--series-1", width: 1, alpha: 0.5 },
+    { y: mc.map((r) => r.alphaMean - r.alphaSd), color: "--series-1", width: 1, alpha: 0.5 },
+    { y: mc.map((r) => r.alphaMean), color: "--series-1", width: 2 },
+  ], vlines: hMark, points: [{ x: H, y: g.alphaMean, color: "--series-1", r: 4 }], xLabel: L("true H", "истинный H"),
+    tooltip: (i) => ({ title: `H = ${fmt(gx(i), 2)}`, rows: [{ value: `${fmt(mc[i].alphaMean, 2)} ± ${fmt(mc[i].alphaSd, 2)}`, label: L("α (one window)", "α (одно окно)"), color: "--series-1" }, { value: fmt(gx(i), 2), label: L("α = H line", "линия α = H"), color: "--muted" }] }) });
+  // ④ effect sizes vs q_D
+  p9h.effect.update({ n: nG, x: gx, series: [
+    { y: mc.map((r) => r.effectFluct), color: "--series-3", width: 2 },
+    { y: mc.map((r) => r.effectAlpha), color: "--series-1", width: 2 },
+  ], hlines: [{ y: qD, color: "--critical", dash: [5, 4], label: `q_D = ${fmt(qD, 2)}` }], vlines: hMark, yDomain: [0, Math.max(qD * 1.2, ...mc.map((r) => r.effectFluct)) * 1.05], xLabel: "H",
+    tooltip: (i) => ({ title: `H = ${fmt(gx(i), 2)}`, rows: [{ value: fmt(mc[i].effectFluct, 2), label: L("log F (fluctuation)", "log F (флуктуация)"), color: "--series-3" }, { value: fmt(mc[i].effectAlpha, 2), label: "α", color: "--series-1" }] }) });
+  const peak = mc.reduce((b, r) => (r.effectFluct > b.effectFluct ? r : b));
+  const nAbove = mc.filter((r) => r.effectFluct > qD).length, firstBelow = mc.find((r) => r.H > peak.H && r.effectFluct <= qD);
+  const crossEn = nAbove === mc.length ? " and stays above q_D on the whole grid" : nAbove === 0 ? " and stays below q_D for every H: this M is too small for DFA" : firstBelow ? ` and drops below q_D from H = ${fmt(firstBelow.H, 2)}` : " and is above q_D only near its peak";
+  const crossRu = nAbove === mc.length ? " и на всей сетке выше q_D" : nAbove === 0 ? " и ниже q_D при любом H: для DFA это M слишком мало" : firstBelow ? ` и опускается ниже q_D с H = ${fmt(firstBelow.H, 2)}` : " и выше q_D только около максимума";
+  $("s9h-effect-text").textContent = L(
+    `Green: |Δ median log F| of a window e = ε + M·η^H against a white window, in robust σ of the event-free windows (≈ the D_t a full burst window reaches). Blue: the same for α. ` +
+      `log F peaks at H ≈ ${fmt(peak.H, 2)} (${fmt(peak.effectFluct, 1)})${crossEn}; α ${mc.some((r) => r.effectAlpha > qD) ? "crosses q_D only at high H" : "never reaches q_D"}. Lower M to see the green curve meet the red line.`,
+    `Зелёная: |Δ медианы log F| окна e = ε + M·η^H против белого окна, в робастных σ окон без события (≈ D_t, которого достигает полное окно всплеска). Синяя: то же для α. ` +
+      `log F максимален при H ≈ ${fmt(peak.H, 2)} (${fmt(peak.effectFluct, 1)})${crossRu}; α ${mc.some((r) => r.effectAlpha > qD) ? "пересекает q_D только при большом H" : "до q_D не доходит"}. Уменьшите M, чтобы зелёная кривая встретила красную линию.`);
+
+  renderHurstSweep();
+  renderHurstHeat();
+}
+
+function renderHurstSweep() {
+  const h = state.donH, status = $("s9h-sweep-status"), names = METHOD_NAMES();
+  $("s9h-sweep-legend").replaceChildren(...Object.keys(METHOD_COLORS).map((m) => {
+    const key = el("span", "key"), sw = el("span", "swatch line");
+    sw.style.background = `var(${METHOD_COLORS[m]})`;
+    key.append(sw, el("span", null, names[m]));
+    return key;
+  }));
+  if (!donSweep || donSweep.running) {
+    status.textContent = donSweep ? L(`running… ${donSweep.done}/${donSweep.total}`, `считаю… ${donSweep.done}/${donSweep.total}`) : L("not run yet", "ещё не запускался");
+    p9h.sweep.update({ n: 2, x: (i) => [0.3, 0.95][i], series: [{ y: [NaN, NaN], color: "--axis" }], yDomain: [0, 1], xLabel: "H" });
+    $("s9h-sweep-text").textContent = L("Press the button: every H uses the same 20 seeds, so the baseline and both thresholds are identical along the sweep — only the burst changes.",
+      "Нажмите кнопку: для каждого H используются одни и те же 20 seed, поэтому фон и оба порога вдоль прогона одинаковы — меняется только всплеск.");
+    return;
+  }
+  const stale = donSweep.key !== sweepKey(state.don);
+  status.textContent = L(`${donSweep.seeds} seeds per H${stale ? " · settings changed, run again" : ""}`, `${donSweep.seeds} seed на H${stale ? " · настройки изменились, запустите снова" : ""}`);
+  const rows = donSweep.rows, ms = Object.keys(METHOD_COLORS), metric = h.metric;
+  const yMax = metric === "median" ? Math.max(20, ...rows.flatMap((r) => ms.map((m) => (Number.isFinite(r[m].median) ? r[m].median : 0)))) * 1.08 : 1.02;
+  p9h.sweep.update({ n: SWEEP_H.length, x: (i) => SWEEP_H[i],
+    series: ms.map((m) => ({ y: rows.map((r) => r[m][metric]), color: METHOD_COLORS[m], width: m === "e" ? 2.5 : 1.75, dash: m === "c" ? [5, 3] : undefined })),
+    points: ms.flatMap((m) => rows.map((r, i) => ({ x: SWEEP_H[i], y: r[m][metric], color: METHOD_COLORS[m], r: m === "e" ? 3.5 : 2.5 }))).filter((p) => Number.isFinite(p.y)),
+    hlines: metric === "median" ? [{ y: 16, color: "--muted", dash: [3, 3], label: "±16" }] : [],
+    vlines: [{ x: h.hurst, color: "--ink", dash: [4, 3], label: `H = ${fmt(h.hurst, 2)}` }],
+    yDomain: [0, yMax], yTicks: metric === "median" ? undefined : [0, 0.25, 0.5, 0.75, 1].map((v) => ({ v, label: pct(v) })), xLabel: "H",
+    tooltip: (i) => ({ title: `H = ${fmt(SWEEP_H[i], 2)} (ΔH = ${fmt(SWEEP_H[i] - 0.5, 2)})`, rows: ms.map((m) => ({ value: metricText(metric, rows[i][m][metric]), label: names[m], color: METHOD_COLORS[m] })) }) });
+  const e = rows.map((r) => r.e.within), best = Math.max(...e), iBest = e.indexOf(best), last = rows[rows.length - 1];
+  $("s9h-sweep-text").textContent = L(
+    `Method e: onset within ±16 in ${pct(best)} of seeds at its best (H = ${fmt(SWEEP_H[iBest], 2)}) and ${pct(last.e.within)} at H = 0.95; amplitude (a) detects ${pct(Math.min(...rows.map((r) => r.a.detection)))}–${pct(Math.max(...rows.map((r) => r.a.detection)))} whatever H is. ` +
+      `What moves with H is the DFA part: the detection of d and the precision of the refinement, both through the log F signal of panel ④.`,
+    `Метод e: начало в пределах ±16 в ${pct(best)} seed в лучшей точке (H = ${fmt(SWEEP_H[iBest], 2)}) и ${pct(last.e.within)} при H = 0,95; амплитуда (a) обнаруживает ${pct(Math.min(...rows.map((r) => r.a.detection)))}–${pct(Math.max(...rows.map((r) => r.a.detection)))} при любом H. ` +
+      `С H меняется DFA-часть: обнаружение у d и точность уточнения — обе через сигнал log F из панели ④.`);
+}
+
+function renderHurstHeat() {
+  const h = state.donH, status = $("s9h-heat-status"), m = h.method, names = METHOD_NAMES();
+  if (!donHeat || donHeat.running) {
+    status.textContent = donHeat ? L(`running… ${donHeat.done}/${donHeat.total} cells`, `считаю… ${donHeat.done}/${donHeat.total} ячеек`) : L("not run yet (≈ 10 s)", "ещё не запускался (≈ 10 с)");
+    p9h.heat.update({ rows: HEAT_M.length, cols: SWEEP_H.length, value: () => 0, vmax: 1, rowLabel: (r) => `M = ${HEAT_M[r]}`, colLabel: (cI) => fmt(SWEEP_H[cI], 2),
+      xTicks: SWEEP_H.map((_, i) => i), tooltip: () => ({ title: L("not run yet", "ещё не запускался"), rows: [] }) });
+    $("s9h-heat-text").textContent = L("Rows: burst magnitude M (in σ of the background); columns: H of the burst. The other settings are taken from the controls of section 9.",
+      "Строки: величина всплеска M (в σ фона); столбцы: H всплеска. Остальные настройки берутся из элементов управления раздела 9.");
+    return;
+  }
+  const stale = donHeat.key !== JSON.stringify([...JSON.parse(sweepKey(state.don)).slice(1)]);
+  status.textContent = L(`${names[m]} · ${donHeat.seeds} seeds per cell${stale ? " · settings changed, run again" : ""}`, `${names[m]} · ${donHeat.seeds} seed на ячейку${stale ? " · настройки изменились, запустите снова" : ""}`);
+  const cell = (r, cI) => donHeat.cells[r][cI][m];
+  const col = SWEEP_H.indexOf(SWEEP_H.reduce((b, v) => (Math.abs(v - h.hurst) < Math.abs(b - h.hurst) ? v : b)));
+  p9h.heat.update({ rows: HEAT_M.length, cols: SWEEP_H.length, value: (r, cI) => cell(r, cI).within, vmax: 1,
+    rowLabel: (r) => `M = ${HEAT_M[r]}`, colLabel: (cI) => `H ${fmt(SWEEP_H[cI], 2)}`, xTicks: SWEEP_H.map((_, i) => i),
+    cellText: (r, cI) => pct(cell(r, cI).within), marks: [{ c: col, color: "--ink", dash: [4, 3] }],
+    tooltip: (r, cI) => ({ title: `M = ${HEAT_M[r]}, H = ${fmt(SWEEP_H[cI], 2)}`, rows: [
+      { value: pct(cell(r, cI).within), label: L("within ±16", "в пределах ±16") },
+      { value: pct(cell(r, cI).detection), label: L("detection", "обнаружение") },
+      { value: fmt(cell(r, cI).median, 1), label: L("median |error|", "медиана |ошибки|") },
+    ] }) });
+  const minM = (cI) => { let found = null; for (let r = HEAT_M.length - 1; r >= 0; r--) if (cell(r, cI).within >= 0.75) { found = HEAT_M[r]; break; } return found; };
+  const mW = minM(SWEEP_H.indexOf(0.5)), mP = minM(SWEEP_H.indexOf(0.9));
+  $("s9h-heat-text").textContent = L(
+    `Smallest M at which ${names[m]} places the onset within ±16 in ≥ 75 % of seeds: ${mW == null ? "none on the grid" : `M = ${mW}`} for a white burst (H = 0.5), ${mP == null ? "none on the grid" : `M = ${mP}`} for H = 0.9. ` +
+      "A persistent burst needs a larger amplitude for its source to be located, because less of its variance falls on the scales DFA measures.",
+    `Наименьшее M, при котором ${names[m]} ставит начало в пределах ±16 в ≥ 75 % seed: ${mW == null ? "на сетке нет" : `M = ${mW}`} для белого всплеска (H = 0,5), ${mP == null ? "на сетке нет" : `M = ${mP}`} для H = 0,9. ` +
+      "Персистентному всплеску нужна большая амплитуда, чтобы его источник нашёлся: на масштабы, которые измеряет DFA, приходится меньше его дисперсии.");
+}
+
+$("s9h-sweep").addEventListener("click", () => {
+  const { d, c, evt } = hurstSweepSetup(), seeds = 20, key = sweepKey(d);
+  donSweep = { running: true, done: 0, total: SWEEP_H.length };
+  $("s9h-sweep").disabled = true;
+  renderHurstSweep();
+  const rows = [];
+  let i = 0;
+  const step = () => {
+    try { rows.push(hurstSweepCell({ hurst: SWEEP_H[i], magnitude: d.magnitude, rise: d.rise, background: d.background, evt, c, seeds })); }
+    catch (error) { console.error(error); rows.push(null); }
+    i++;
+    donSweep.done = i;
+    if (i < SWEEP_H.length) { renderHurstSweep(); setTimeout(step, 0); return; }
+    donSweep = { running: false, rows, seeds, key };
+    $("s9h-sweep").disabled = false;
+    renderHurstSweep();
+  };
+  setTimeout(step, 20);
+});
+$("s9h-heat").addEventListener("click", () => {
+  const { d, c, evt } = hurstSweepSetup(), seeds = 10, key = JSON.stringify([...JSON.parse(sweepKey(d)).slice(1)]);
+  const total = HEAT_M.length * SWEEP_H.length, cells = HEAT_M.map(() => []);
+  donHeat = { running: true, done: 0, total };
+  $("s9h-heat").disabled = true;
+  renderHurstHeat();
+  let k = 0;
+  const step = () => {
+    const r = Math.floor(k / SWEEP_H.length), cI = k % SWEEP_H.length;
+    try { cells[r][cI] = hurstSweepCell({ hurst: SWEEP_H[cI], magnitude: HEAT_M[r], rise: d.rise, background: d.background, evt, c, seeds }); }
+    catch (error) { console.error(error); }
+    k++;
+    donHeat.done = k;
+    if (k < total) { renderHurstHeat(); setTimeout(step, 0); return; }
+    donHeat = { running: false, cells, seeds, key };
+    $("s9h-heat").disabled = false;
+    renderHurstHeat();
+  };
+  setTimeout(step, 20);
+});
+
 // ------------------------------------------------------------ resets
 document.querySelectorAll("[data-reset]").forEach((b) => b.addEventListener("click", () => {
   const what = b.dataset.reset;
-  if (what === "don") { state.don = structuredClone(DEFAULTS.don); donProbe = null; donBench = null; applyDfaSource(); }
+  if (what === "don") { state.don = structuredClone(DEFAULTS.don); state.donH = structuredClone(DEFAULTS.donH); donProbe = null; donBench = null; donSweep = null; donHeat = null; applyDfaSource(); }
   if (what === "intro") { state.intro = structuredClone(DEFAULTS.intro); state.gpd = structuredClone(DEFAULTS.gpd); state.mix = structuredClone(DEFAULTS.mix); state.dec = structuredClone(DEFAULTS.dec); s0Repeat = null; }
   if (what === "sig") state.sig = structuredClone(DEFAULTS.sig);
   if (what === "nd") state.nd = structuredClone(DEFAULTS.nd);

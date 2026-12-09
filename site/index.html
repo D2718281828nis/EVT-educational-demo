@@ -1305,6 +1305,83 @@
             <span lang="ru">Поставьте время нарастания 80: всплеск растёт постепенно, у C̃(τ) нет острого пика, контраст отвергается, и начало остаётся поздним началом серии. Ряд раздела 1 ведёт себя так же: его всплеск не виден первые ~60 отсчётов, поэтому ни один метод не видит само t*.</span></div>
         </div>
       </div>
+
+      <div class="card" id="s9-hurst">
+        <div class="card-head"><h3><span lang="en">Detailed view: how the Hurst exponent H changes finding the source</span><span lang="ru">Подробно: как показатель Хёрста H влияет на поиск источника</span></h3><span class="stat" id="s9h-stat"></span></div>
+        <p class="hint"><span lang="en">The burst is M·σ·η<sup>H</sup>, where η<sup>H</sup> is fractional Gaussian noise with unit variance. Changing H does not change how large the samples are (variance M² per sample);
+          it changes <b>where on the time-scale axis that variance lives</b>. DFA measures F(s) ∝ s<sup>H</sup>: anti-persistent noise (H &lt; 0.5) puts its energy into fast alternations,
+          white noise (H = 0.5) spreads it evenly, persistent noise (H &gt; 0.5) puts it into slow wandering. The detector only sees scales s = 4–16 inside a window of w = 64 samples that it detrends box by box,
+          so every part of the event that lives at longer scales is invisible to it — and to the onset contrast C̃(τ), which uses the same statistic.</span>
+          <span lang="ru">Всплеск равен M·σ·η<sup>H</sup>, где η<sup>H</sup> — дробный гауссов шум единичной дисперсии. Изменение H не меняет величину отсчётов (дисперсия M² на отсчёт);
+          оно меняет <b>то, на каких масштабах времени живёт эта дисперсия</b>. DFA измеряет F(s) ∝ s<sup>H</sup>: антиперсистентный шум (H &lt; 0,5) отдаёт энергию быстрым колебаниям,
+          белый (H = 0,5) распределяет её равномерно, персистентный (H &gt; 0,5) — медленным блужданиям. Детектор видит только масштабы s = 4–16 в окне w = 64 отсчёта, из каждого блока которого вычитается тренд,
+          поэтому всё, что живёт на более длинных масштабах, ему невидимо — как и контрасту начала C̃(τ), который использует ту же статистику.</span></p>
+        <div class="dec-lab">
+          <div class="ctl-row3">
+            <div class="ctl" data-k="donH.hurst" data-min="0.3" data-max="0.95" data-step="0.05" data-en="Hurst exponent H of the burst to inspect" data-ru="Показатель Хёрста H всплеска для просмотра"></div>
+            <div class="ctl" data-k="donH.metric" data-type="select" data-options="within:onset within ±16 samples|within:начало в пределах ±16 отсчётов;detection:detection rate|detection:доля обнаружений;median:median |onset error| (detected)|median:медиана |ошибки начала| (обнаруженные)" data-en="Sweep metric" data-ru="Метрика прогона"></div>
+            <div class="ctl" data-k="donH.method" data-type="select" data-options="e:e · either + DFA refinement|e:e · either + уточнение DFA;d:d · DFA alarm alone|d:d · только тревога DFA;b:b · amplitude + DFA refinement|b:b · амплитуда + уточнение DFA;c:c · amplitude + energy CUSUM|c:c · амплитуда + CUSUM энергии;a:a · amplitude run start|a:a · начало амплитудной серии" data-en="Heatmap method" data-ru="Метод на тепловой карте"></div>
+          </div>
+          <div class="tiles" id="s9h-tiles" style="margin-top:12px"></div>
+          <div class="dec-verdict" id="s9h-verdict"></div>
+          <div class="two">
+            <div>
+              <div class="panel-label strong"><span lang="en">① Same variance, different H: white noise and η<sup>H</sup> (both unit variance)</span><span lang="ru">① Одна дисперсия, разный H: белый шум и η<sup>H</sup> (оба единичной дисперсии)</span></div>
+              <div class="plot" id="p9h-paths"></div>
+              <p class="hint"><span lang="en">Both traces have the same spread of values. At high H the trace drifts in long excursions; at low H it flips sign almost every sample.</span>
+                <span lang="ru">У обоих следов одинаковый разброс значений. При большом H след уходит в длинные отклонения, при малом — меняет знак почти на каждом отсчёте.</span></p>
+            </div>
+            <div>
+              <div class="panel-label strong"><span lang="en">② Where the variance lives: mean log F(s) of unit-variance η<sup>H</sup> in one window</span><span lang="ru">② Где живёт дисперсия: средний log F(s) у η<sup>H</sup> единичной дисперсии в одном окне</span></div>
+              <div class="plot" id="p9h-logf"></div>
+              <p class="hint"><span lang="en">At small s the fluctuation falls as H rises (the variance moved to long scales); the curves cross near the largest scale. The statistic S = mean log F therefore loses signal at high H.</span>
+                <span lang="ru">На малых s флуктуация падает с ростом H (дисперсия ушла на длинные масштабы); кривые сходятся у наибольшего масштаба. Поэтому статистика S = средний log F теряет сигнал при большом H.</span></p>
+            </div>
+          </div>
+          <div class="two">
+            <div>
+              <div class="panel-label strong"><span lang="en">③ α from one window of w samples against the true H</span><span lang="ru">③ α по одному окну из w отсчётов против истинного H</span></div>
+              <div class="plot" id="p9h-alpha"></div>
+              <p class="hint"><span lang="en">DFA recovers H on average (biased up by ≈ 0.1 at short windows), but the ±1 robust-σ band is ≈ ±0.15: one window cannot tell H = 0.5 from 0.65.</span>
+                <span lang="ru">DFA в среднем восстанавливает H (с завышением ≈ 0,1 на коротких окнах), но полоса ±1 робастной σ ≈ ±0,15: одно окно не отличит H = 0,5 от 0,65.</span></p>
+            </div>
+            <div>
+              <div class="panel-label strong"><span lang="en">④ Signal a full window of the burst gives each statistic, against q_D</span><span lang="ru">④ Сигнал, который полное окно всплеска даёт каждой статистике, против q_D</span></div>
+              <div class="plot" id="p9h-effect"></div>
+              <p class="hint" id="s9h-effect-text"></p>
+            </div>
+          </div>
+        </div>
+        <div class="scenario-row">
+          <button type="button" class="btn primary" id="s9h-sweep">▶ <span lang="en">Sweep H = 0.3 … 0.95 (20 seeds each)</span><span lang="ru">Прогнать H = 0,3 … 0,95 (по 20 seed)</span></button>
+          <span class="stat" id="s9h-sweep-status"></span>
+        </div>
+        <div class="panel-label strong"><span lang="en">⑤ Methods a–e against H, current M, background, rise and DFA settings</span><span lang="ru">⑤ Методы a–e в зависимости от H при текущих M, фоне, нарастании и настройках DFA</span></div>
+        <div class="legend" id="s9h-sweep-legend"></div>
+        <div class="plot" id="p9h-sweep"></div>
+        <p class="hint" id="s9h-sweep-text"></p>
+        <div class="scenario-row">
+          <button type="button" class="btn" id="s9h-heat">▶ <span lang="en">Map burst magnitude M × H (10 seeds per cell)</span><span lang="ru">Карта величины всплеска M × H (10 seed на ячейку)</span></button>
+          <span class="stat" id="s9h-heat-status"></span>
+        </div>
+        <div class="panel-label strong"><span lang="en">⑥ Where the method finds the source: share of seeds with the onset within ±16</span><span lang="ru">⑥ Где метод находит источник: доля seed с началом в пределах ±16</span></div>
+        <div class="plot" id="p9h-heat"></div>
+        <p class="hint" id="s9h-heat-text"></p>
+        <div class="note-grid">
+          <div class="note good"><b><span lang="en">H ≤ 0.7: the source is found</span><span lang="ru">H ≤ 0,7: источник находится</span></b>
+            <span lang="en">Anti-persistent, white and mildly persistent bursts keep their energy at s = 4–16. With M = 2, method e places the onset within ±16 samples in 90–95 % of seeds and H barely matters; a white burst is located from M ≈ 1.5.</span>
+            <span lang="ru">Антиперсистентные, белые и слабо персистентные всплески держат энергию на s = 4–16. При M = 2 метод e ставит начало в пределах ±16 отсчётов в 90–95 % seed, и H почти не важен; белый всплеск находится уже с M ≈ 1,5.</span></div>
+          <div class="note serious"><b><span lang="en">H → 1: the source fades</span><span lang="ru">H → 1: источник размывается</span></b>
+            <span lang="en">Strongly persistent bursts look like a slow drift inside each box; detrending removes it. At M = 2 within ±16 falls to ≈ 65 % at H = 0.9 and ≈ 30 % at H = 0.95, and the DFA alarm alone (d) runs ≈ 40 samples late. At H = 0.9 the burst needs M ≈ 3 to be located as reliably as a white burst at M ≈ 1.5.</span>
+            <span lang="ru">Сильно персистентный всплеск внутри каждого блока выглядит как медленный дрейф, и вычитание тренда его убирает. При M = 2 доля в пределах ±16 падает до ≈ 65 % при H = 0,9 и ≈ 30 % при H = 0,95, а одна тревога DFA (d) опаздывает на ≈ 40 отсчётов. При H = 0,9 всплеску нужно M ≈ 3, чтобы находиться так же надёжно, как белому при M ≈ 1,5.</span></div>
+          <div class="note"><b><span lang="en">α is not a usable detector here</span><span lang="ru">α здесь не годится как детектор</span></b>
+            <span lang="en">Switch the statistic to α: even ΔH = 0.45 moves α by less than 2 robust σ of its window-to-window spread, so D_t never reaches q_D. The texture change is real, but 64 samples are too few to measure it; log F carries the detection.</span>
+            <span lang="ru">Переключите статистику на α: даже ΔH = 0,45 сдвигает α меньше чем на 2 робастные σ его разброса между окнами, и D_t не доходит до q_D. Смена текстуры реальна, но 64 отсчётов мало, чтобы её измерить; обнаружение несёт log F.</span></div>
+          <div class="note"><b><span lang="en">Amplitude and CUSUM do not care about H</span><span lang="ru">Амплитуде и CUSUM всё равно, какой H</span></b>
+            <span lang="en">The per-sample variance is M² for every H, so the amplitude alarm (a) fires in the same 15–30 % of seeds at M = 2, and the energy CUSUM (c) locates the start equally well whenever a fires. H decides only how much DFA adds on top.</span>
+            <span lang="ru">Дисперсия на отсчёт равна M² при любом H, поэтому амплитудная тревога (a) срабатывает в тех же 15–30 % seed при M = 2, а CUSUM энергии (c) одинаково точно находит начало, когда a сработал. H решает лишь, сколько добавляет DFA.</span></div>
+        </div>
+      </div>
     </div>
     <aside class="side">
       <div class="card controls">

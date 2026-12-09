@@ -341,7 +341,7 @@ function roundTop(ctx, x, y, w, h, r) {
 }
 
 // ------------------------------------------------------------------- heatmap
-/** spec: { rows, cols, value(r, c), vmax, rowLabel(r), colLabel(c) for ticks, xTicks: [c], tooltip(r, c), marks: [{ c, label }] } */
+/** spec: { rows, cols, value(r, c), vmax, rowLabel(r), colLabel(c) for ticks, xTicks: [c], tooltip(r, c), marks: [{ c, label }], cellText(r, c)? } */
 export class Heatmap extends Base {
   draw() {
     const s = this.spec;
@@ -356,6 +356,16 @@ export class Heatmap extends Base {
         const f = Math.max(0, Math.min(1, s.value(r, c) / s.vmax));
         ctx.fillStyle = `rgb(${lo.map((v, k) => Math.round(v + (hi[k] - v) * f)).join(",")})`;
         ctx.fillRect(left + c * cw, top + r * ch, cw + 0.6, ch - (ch > 6 ? 1 : 0));
+      }
+    }
+    if (s.cellText) { // optional value labels, ink chosen against the cell colour
+      ctx.font = FONT; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      for (let r = 0; r < s.rows; r++) for (let c = 0; c < s.cols; c++) {
+        const text = s.cellText(r, c);
+        if (!text) continue;
+        const f = Math.max(0, Math.min(1, s.value(r, c) / s.vmax)), rgb = lo.map((v, k) => v + (hi[k] - v) * f);
+        ctx.fillStyle = 0.299 * rgb[0] + 0.587 * rgb[1] + 0.114 * rgb[2] > 140 ? "#0b0b0b" : "#ffffff";
+        ctx.fillText(text, left + (c + 0.5) * cw, top + (r + 0.5) * ch);
       }
     }
     ctx.font = FONT; ctx.fillStyle = css("--ink-2"); ctx.textAlign = "right"; ctx.textBaseline = "middle";
