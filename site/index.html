@@ -194,6 +194,46 @@
             <span lang="en">The excess cannot pass the endpoint σ̃/|ξ|. Uniform or beta-like variables, physical limits.</span>
             <span lang="ru">Превышение не может перейти конечную точку σ̃/|ξ|. Равномерные и бета-подобные величины, физические пределы.</span></div>
         </div>
+        <div class="gpd-why">
+          <h4><span lang="en">Why the GPD: from a time series to the law of its tail, in three steps</span><span lang="ru">Зачем нужна GPD: от временного ряда к закону его хвоста за три шага</span></h4>
+          <ol class="steps">
+            <li><b><span lang="en">pick a threshold u</span><span lang="ru">выбрать порог u</span></b>
+              <span lang="en">everything inside ±u is the bulk of the noise; EVT ignores it</span><span lang="ru">всё внутри ±u — основная масса шума; EVT её не рассматривает</span></li>
+            <li><b><span lang="en">keep the excesses y = |z| − u</span><span lang="ru">оставить превышения y = |z| − u</span></b>
+              <span lang="en">each stem is how far a value went beyond the threshold</span><span lang="ru">каждый отрезок — насколько значение ушло за порог</span></li>
+            <li><b><span lang="en">their histogram ≈ GPD(ξ, σ̃)</span><span lang="ru">их гистограмма ≈ GPD(ξ, σ̃)</span></b>
+              <span lang="en">two numbers describe the whole tail and extrapolate it beyond the data</span><span lang="ru">два числа описывают весь хвост и продолжают его за пределы данных</span></li>
+          </ol>
+          <div class="legend">
+            <span class="key"><span class="swatch line" style="background:var(--muted)"></span>z<sub>t</sub> = (x<sub>t</sub> − m)/σ</span>
+            <span class="key"><span class="swatch band"></span><span lang="en">tail zones |z| &gt; u</span><span lang="ru">зоны хвоста |z| &gt; u</span></span>
+            <span class="key"><span class="swatch line" style="background:var(--series-2)"></span><span lang="en">excess y over u (baseline)</span><span lang="ru">превышение y над u (фон)</span></span>
+            <span class="key"><span class="swatch line" style="background:var(--series-7)"></span><span lang="en">excess after the baseline</span><span lang="ru">превышение после фона</span></span>
+            <span class="key"><span class="swatch line" style="background:var(--critical)"></span><span lang="en">excess of the burst</span><span lang="ru">превышение всплеска</span></span>
+          </div>
+          <div class="ctl-row2">
+            <div class="ctl" data-k="gpd.u" data-min="1" data-max="4" data-step="0.1" data-en="Threshold u (in σ)" data-ru="Порог u (в σ)"></div>
+            <p class="hint" style="margin:0"><span lang="en">Lower u: more stems, a better histogram, a worse GPD approximation. Raise n in the side panel for more stems.</span><span lang="ru">Ниже u — больше отрезков и лучше гистограмма, но хуже приближение GPD. Увеличьте n в боковой панели, чтобы отрезков стало больше.</span></p>
+          </div>
+          <div class="panel-label strong"><span lang="en">① ② The record of section 0 with its tails: only the stems go into the GPD</span><span lang="ru">① ② Запись раздела 0 с её хвостами: в GPD идут только отрезки</span></div>
+          <div id="p0-gpd-ts"></div>
+          <div class="two">
+            <div>
+              <div class="panel-label strong"><span lang="en">The stems side by side, sorted (baseline)</span><span lang="ru">Отрезки рядом, по убыванию (фон)</span></div>
+              <div id="p0-gpd-sorted"></div>
+            </div>
+            <div>
+              <div class="panel-label strong"><span lang="en">③ Histogram of the excesses and the laws that describe it</span><span lang="ru">③ Гистограмма превышений и законы, которые её описывают</span></div>
+              <div class="legend">
+                <span class="key"><span class="swatch band"></span><span lang="en">baseline excesses</span><span lang="ru">превышения фона</span></span>
+                <span class="key"><span class="swatch line" style="background:var(--ink)"></span><span lang="en">Gaussian φ(u + y)/(1 − Φ(u))</span><span lang="ru">гаусс φ(u + y)/(1 − Φ(u))</span></span>
+                <span class="key"><span class="swatch line" style="background:var(--series-1)"></span><span lang="en">GPD fitted to the stems</span><span lang="ru">GPD по отрезкам</span></span>
+              </div>
+              <div id="p0-gpd-hist"></div>
+            </div>
+          </div>
+          <p class="hint" id="s0-gpd-ts-text"></p>
+        </div>
         <p lang="en" style="margin-top:12px"><b>Why it matters for EVT.</b> The Pickands–Balkema–de Haan theorem says that for practically any distribution whose
           maxima have a limit law (GEV with shape ξ), the excesses over u tend to the GPD with the <em>same</em> ξ as u grows:
           sup<sub>y</sub> |P(X − u ≤ y | X &gt; u) − H<sub>ξ, σ̃(u)</sub>(y)| → 0. So we never need the whole law of the noise:
@@ -215,8 +255,8 @@
           гауссову шуму, даёт ξ̂ чуть ниже 0, а экстраполированный q<sub>EVT</sub> получается заниженным (вариант «ξ = 0» выше). Превышения к тому же
           малы: среднее превышение e(u) = φ(u)/(1 − Φ(u)) − u ≈ 1/u <em>уменьшается</em> с ростом u, а у хвоста Парето растёт линейно.</p>
         <div class="ctl-row2">
-          <div class="ctl" data-k="gpd.u" data-min="1" data-max="5" data-step="0.1" data-en="Threshold u (in σ)" data-ru="Порог u (в σ)"></div>
           <div class="ctl" data-k="gpd.xi" data-min="-0.5" data-max="0.9" data-step="0.05" data-en="Your shape ξ" data-ru="Ваша форма ξ"></div>
+          <p class="hint" style="margin:0"><span lang="en">The threshold u is the slider in the figure above.</span><span lang="ru">Порог u — ползунок в рисунке выше.</span></p>
         </div>
         <div class="tiles" id="s0-gpd-tiles" style="margin-top:12px"></div>
         <div class="legend">

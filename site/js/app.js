@@ -25,7 +25,7 @@ const el = (tag, cls, text) => {
 const DEFAULTS = {
   case: "nd",
   intro: { m: 0, sigma: 1, n: 2000, seed: 1, k: 3, event: false, amp: 6, baselineShare: 0.6, q: 0.95, a: 0.05, tail: "fit" },
-  gpd: { u: 3, xi: 0.3 },
+  gpd: { u: 2, xi: 0.3 },
   sig: {
     n: 1500, seed: 42, periods: [300, 97, 41], amplitudes: [1, 0.6, 0.3], phases: [0, 0.3, 0.6],
     sigma: 0.3, hurst: 0.75, magnitude: 8, onset: 1000, duration: 150, envelope: "exp",
@@ -276,6 +276,9 @@ const p0 = {
   tail: new LinePlot("p0-tail", { height: 230 }),
   gpdSurv: new LinePlot("p0-gpd-surv", { height: 230 }),
   gpdMe: new LinePlot("p0-gpd-me", { height: 230 }),
+  gpdTs: new LinePlot("p0-gpd-ts", { height: 220 }),
+  gpdSorted: new LinePlot("p0-gpd-sorted", { height: 200 }),
+  gpdHist: new LinePlot("p0-gpd-hist", { height: 200 }),
 };
 const getIntro = memo((o) => noiseVsExtreme(o));
 let s0Repeat = null;
@@ -419,8 +422,95 @@ renderers.s0 = () => {
     )
     : L("Checks the level a: how often pure noise produces a false EVT extreme.", "Проверяет уровень a: как часто чистый шум даёт ложный экстремум EVT.");
 };
+// The record of section 0 with its tails beyond ±u, the excesses as stems, and their histogram against the GPD.
+const getTailFit = memo((excess) => (excess.length >= 5 ? C.gpdFit(excess) : null));
+function renderTailSeries(d) {
+  const { u } = state.gpd, { m, sigma } = state.intro;
+  const zs = Float64Array.from(d.x, (v) => (v - m) / sigma);
+  const stemColor = (t) => (d.burst[t] > 0 ? "--critical" : t < d.B ? "--series-2" : "--series-7");
+  const stems = [], excess = [];
+  for (let t = 0; t < d.n; t++) {
+    const z = zs[t];
+    if (Math.abs(z) <= u) continue;
+    stems.push({ x: t, y0: Math.sign(z) * u, y1: z, color: stemColor(t), width: 2 });
+    if (t < d.B) excess.push(Math.abs(z) - u);
+  }
+  const zTop = Math.max(u + 1, ...Array.from(zs, Math.abs)) * 1.05;
+  p0.gpdTs.update({
+    n: d.n, yDomain: [-zTop, zTop],
+    series: [{ y: zs, color: "--muted", width: 1, alpha: 0.55 }],
+    bands: [{ x0: 0, x1: d.n, y0: u, y1: zTop, color: "--band" }, { x0: 0, x1: d.n, y0: -zTop, y1: -u, color: "--band" }],
+    stems,
+    hlines: [
+      { y: u, color: "--series-2", label: `+u = ${fmt(u, 1)}` },
+      { y: -u, color: "--series-2", label: `−u`, below: true },
+    ],
+    vlines: [{ x: d.B, color: "--ink-2", dash: [3, 3], label: L(`baseline | test`, `фон | тест`) }],
+    xLabel: L("sample t", "отсчёт t"),
+    tooltip: (i) => {
+      const z = zs[i], out = Math.abs(z) > u;
+      return { title: `t = ${i}`, rows: [
+        { value: fmt(z, 2), label: "z", color: "--muted" },
+        { value: out ? fmt(Math.abs(z) - u, 3) : "—", label: L("excess y = |z| − u", "превышение y = |z| − u"), color: out ? stemColor(i) : null },
+      ] };
+    },
+  });
+
+  // Stems sorted by length: the shape of the tail before any histogram.
+  const sorted = excess.slice().sort((a, b) => b - a);
+  const yTop = Math.max(0.5, sorted[0] || 0) * 1.1;
+  p0.gpdSorted.update({
+    n: Math.max(1, sorted.length), series: [], xDomain: [-0.5, Math.max(sorted.length - 0.5, 0.5)], yDomain: [0, yTop],
+    stems: sorted.map((y, i) => ({ x: i, y0: 0, y1: y, color: "--series-2", width: Math.max(1, Math.min(6, 300 / Math.max(1, sorted.length))) })),
+    hlines: [{ y: gaussianMeanExcess(u), color: "--ink-2", dash: [4, 3], label: L(`Gaussian mean excess e(u) = ${fmt(gaussianMeanExcess(u), 2)}`, `среднее превышение гаусса e(u) = ${fmt(gaussianMeanExcess(u), 2)}`) }],
+    xLabel: L("rank", "ранг"), xFormat: (v) => fmt(v + 1, 0),
+    tooltip: (i) => (sorted[i] == null ? null : { title: L(`rank ${i + 1}`, `ранг ${i + 1}`), rows: [{ value: fmt(sorted[i], 3), label: L("excess y", "превышение y"), color: "--series-2" }] }),
+  });
+
+  // Histogram as density with the Gaussian excess density and the fitted GPD.
+  const fit = getTailFit(excess);
+  const a = reciprocalHazard(u), base = normalSf(u);
+  const span = Math.max(4 * a, sorted[0] || 0) * 1.05;
+  const bins = Math.max(6, Math.min(24, Math.round(Math.sqrt(excess.length) * 1.6)));
+  const w = span / bins, counts = new Array(bins).fill(0);
+  for (const y of excess) counts[Math.min(bins - 1, Math.floor(y / w))]++;
+  const dens = counts.map((c) => c / Math.max(1, excess.length) / w);
+  const G = 120, ys = Array.from({ length: G }, (_, i) => (span * i) / (G - 1));
+  const gaussPdf = ys.map((y) => Math.exp(-0.5 * (u + y) ** 2) / Math.sqrt(2 * Math.PI) / base);
+  const gpdPdfLine = ys.map((y) => (fit ? C.gpdPdf(y, fit.shape, fit.scale) : NaN));
+  const top = Math.max(...dens, ...gaussPdf, ...gpdPdfLine.filter(Number.isFinite)) * 1.1;
+  p0.gpdHist.update({
+    n: G, x: (i) => ys[i], yDomain: [0, top],
+    bands: dens.map((v, b) => ({ x0: b * w + w * 0.04, x1: (b + 1) * w - w * 0.04, y0: 0, y1: v, color: "--band" })),
+    series: [{ y: gaussPdf, color: "--ink", width: 2 }, { y: gpdPdfLine, color: "--series-1", width: 2 }],
+    xLabel: L("excess y (in σ)", "превышение y (в σ)"), xFormat: (v) => fmt(v, 2),
+    tooltip: (i) => {
+      const b = Math.min(bins - 1, Math.floor(ys[i] / w));
+      return { title: `y = ${fmt(ys[i], 2)}σ`, rows: [
+        { value: `${counts[b]}`, label: L(`stems in [${fmt(b * w, 2)}, ${fmt((b + 1) * w, 2)})`, `отрезков в [${fmt(b * w, 2)}, ${fmt((b + 1) * w, 2)})`) },
+        { value: fmt(gaussPdf[i], 3), label: L("Gaussian density", "плотность гаусса"), color: "--ink" },
+        { value: fmt(gpdPdfLine[i], 3), label: L("GPD density", "плотность GPD"), color: "--series-1" },
+      ] };
+    },
+  });
+  const expected = d.B * 2 * base;
+  const burstStems = stems.filter((st) => d.burst[st.x] > 0).length;
+  $("s0-gpd-ts-text").textContent = L(
+    `${stems.length} of ${d.n} values leave ±${fmt(u, 1)}σ; ${excess.length} of them are in the baseline (a Gaussian expects ${fmt(expected, 1)}). ` +
+      `The rest of the record, ${fmt(100 * (1 - stems.length / d.n), 1)} %, never enters the tail model. ` +
+      (fit ? `The GPD fitted to the ${excess.length} baseline stems has ξ̂ = ${fmt(fit.shape, 3)}, σ̂ = ${fmt(fit.scale, 3)}; the Gaussian theory says ξ_u = ${fmt(penultimateShape(u), 3)}, σ̃ = ${fmt(a, 3)}. ` : `Fewer than 5 baseline stems: no GPD fit; lower u or raise n. `) +
+      `Short stems are many, long ones are rare, and the histogram falls off smoothly — that one decaying shape, and not the whole bell curve, is what the GPD describes.` +
+      (burstStems ? ` The ${burstStems} red stems of the burst are not in the fit; they lie far out where the fitted tail is almost zero.` : ""),
+    `${stems.length} из ${d.n} значений выходят за ±${fmt(u, 1)}σ; ${excess.length} из них — в фоне (гаусс ожидает ${fmt(expected, 1)}). ` +
+      `Остальная запись, ${fmt(100 * (1 - stems.length / d.n), 1)} %, в модель хвоста не попадает. ` +
+      (fit ? `GPD по ${excess.length} отрезкам фона: ξ̂ = ${fmt(fit.shape, 3)}, σ̂ = ${fmt(fit.scale, 3)}; гауссова теория даёт ξ_u = ${fmt(penultimateShape(u), 3)}, σ̃ = ${fmt(a, 3)}. ` : `Меньше 5 отрезков в фоне: GPD не подгоняется; снизьте u или увеличьте n. `) +
+      `Коротких отрезков много, длинных мало, и гистограмма плавно спадает — именно эту одну убывающую форму, а не весь колокол, описывает GPD.` +
+      (burstStems ? ` ${burstStems} красных отрезков всплеска в подгонку не входят; они лежат далеко, где подогнанный хвост почти нулевой.` : ""),
+  );
+}
 // GPD subsection: the exact Gaussian excess tail against GPDs with the matched scale σ̃ = a(u).
 function renderGpd(d) {
+  renderTailSeries(d);
   const { u, xi } = state.gpd;
   const a = reciprocalHazard(u), xiU = penultimateShape(u), base = normalSf(u);
   const G = 160, yMax = 12 * a, ys = Array.from({ length: G }, (_, i) => (yMax * i) / (G - 1));

@@ -84,7 +84,7 @@ class Base {
 // ------------------------------------------------------------------ line plot
 /**
  * spec: { n, x?(i), series: [{ y, color, width, dash, alpha, label, offset }],
- *   bands: [{ x0, x1, y0?, y1?, color }], vlines: [{ x, color, dash, label }],
+ *   bands: [{ x0, x1, y0?, y1?, color }], stems: [{ x, y0, y1, color, width }], vlines: [{ x, color, dash, label }],
  *   hlines: [{ y, color, dash, label }], yDomain, xDomain, xLabel, yLabel,
  *   yTicks: [{ v, label }], logX, logY, points: [{ x, y, color, r }],
  *   tooltip(i) -> { title, rows } }
@@ -187,6 +187,11 @@ export class LinePlot extends Base {
       ctx.stroke();
     }
     ctx.globalAlpha = 1; ctx.setLineDash([]);
+    for (const st of s.stems || []) {
+      ctx.strokeStyle = color(st.color); ctx.lineWidth = st.width || 2;
+      const x = px(st.x);
+      ctx.beginPath(); ctx.moveTo(x, py(st.y0)); ctx.lineTo(x, py(st.y1)); ctx.stroke();
+    }
     for (const p of s.points || []) {
       ctx.fillStyle = color(p.color); ctx.strokeStyle = css("--surface"); ctx.lineWidth = 2;
       ctx.beginPath(); ctx.arc(px(p.x), py(p.y), p.r || 4, 0, 2 * Math.PI); ctx.fill(); ctx.stroke();

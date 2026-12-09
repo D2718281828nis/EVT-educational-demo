@@ -398,3 +398,6 @@ q.guard { display: block; margin: 6px 0 2px; padding: 6px 10px; border-left: 3px
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; animation: none !important; }
 }
+.gpd-why { margin: 14px 0; padding: 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--page); }
+.gpd-why h4 { font-size: 14px; margin-bottom: 8px; }
+.gpd-why .steps { margin-bottom: 10px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
