@@ -174,6 +174,64 @@
         </div>
       </div>
 
+      <div class="card" id="s0-gpd">
+        <div class="card-head"><h3><span lang="en">What the GPD is, and what it does with the tail of Gaussian noise</span><span lang="ru">Что такое GPD и что она делает с хвостом гауссова шума</span></h3></div>
+        <p lang="en">The <strong>generalised Pareto distribution</strong> (GPD) is the law of the <em>excess</em> Y = X − u of a value over a high threshold u,
+          given that the threshold was crossed. It has only two parameters, a scale σ̃ &gt; 0 and a shape ξ:</p>
+        <p lang="ru"><strong>Обобщённое распределение Парето</strong> (GPD) — закон <em>превышения</em> Y = X − u значения над высоким порогом u
+          при условии, что порог пересечён. У него всего два параметра: масштаб σ̃ &gt; 0 и форма ξ:</p>
+        <div class="eq-block">H(y) = P(Y ≤ y) = 1 − (1 + ξy/σ̃)<sup>−1/ξ</sup>, &nbsp; y ≥ 0, 1 + ξy/σ̃ &gt; 0; &nbsp;&nbsp; ξ = 0: H(y) = 1 − e<sup>−y/σ̃</sup>; &nbsp;&nbsp; E[Y] = σ̃/(1 − ξ), ξ &lt; 1</div>
+        <div class="note-grid">
+          <div class="note serious"><b>ξ &gt; 0 · <span lang="en">Pareto (heavy tail)</span><span lang="ru">Парето (тяжёлый хвост)</span></b>
+            <span lang="en">The survival decays like a power y<sup>−1/ξ</sup>. Moments of order ≥ 1/ξ do not exist; very large values stay possible.
+              Floods, insurance losses, market crashes.</span>
+            <span lang="ru">Хвост убывает степенным образом, как y<sup>−1/ξ</sup>. Моментов порядка ≥ 1/ξ нет; очень большие значения остаются возможными.
+              Паводки, страховые убытки, обвалы рынка.</span></div>
+          <div class="note"><b>ξ = 0 · <span lang="en">exponential (Gumbel domain)</span><span lang="ru">экспонента (область Гумбеля)</span></b>
+            <span lang="en">The survival decays like e<sup>−y/σ̃</sup>. All moments exist. The Gaussian, exponential, gamma and log-normal tails are here.</span>
+            <span lang="ru">Хвост убывает как e<sup>−y/σ̃</sup>. Все моменты существуют. Сюда попадают гауссов, экспоненциальный, гамма- и логнормальный хвосты.</span></div>
+          <div class="note good"><b>ξ &lt; 0 · <span lang="en">bounded tail (Weibull domain)</span><span lang="ru">ограниченный хвост (область Вейбулла)</span></b>
+            <span lang="en">The excess cannot pass the endpoint σ̃/|ξ|. Uniform or beta-like variables, physical limits.</span>
+            <span lang="ru">Превышение не может перейти конечную точку σ̃/|ξ|. Равномерные и бета-подобные величины, физические пределы.</span></div>
+        </div>
+        <p lang="en" style="margin-top:12px"><b>Why it matters for EVT.</b> The Pickands–Balkema–de Haan theorem says that for practically any distribution whose
+          maxima have a limit law (GEV with shape ξ), the excesses over u tend to the GPD with the <em>same</em> ξ as u grows:
+          sup<sub>y</sub> |P(X − u ≤ y | X &gt; u) − H<sub>ξ, σ̃(u)</sub>(y)| → 0. So we never need the whole law of the noise:
+          the few points above u give ξ̂ and σ̂, and P̂(X &gt; x) = (1 − q)(1 + ξ̂(x − u)/σ̂)<sup>−1/ξ̂</sup> extrapolates to levels that were
+          never observed. This is what q<sub>EVT</sub> above and section 3 use.</p>
+        <p lang="ru" style="margin-top:12px"><b>Почему это важно для EVT.</b> Теорема Пикандса–Балкемы–де Хаана утверждает: почти для любого распределения, у
+          максимумов которого есть предельный закон (GEV с формой ξ), превышения над u с ростом u стремятся к GPD с <em>той же</em> ξ:
+          sup<sub>y</sub> |P(X − u ≤ y | X &gt; u) − H<sub>ξ, σ̃(u)</sub>(y)| → 0. Поэтому не нужен весь закон шума: немногие точки выше u
+          дают ξ̂ и σ̂, а P̂(X &gt; x) = (1 − q)(1 + ξ̂(x − u)/σ̂)<sup>−1/ξ̂</sup> экстраполирует на уровни, которых в данных не было.
+          Этим пользуются q<sub>EVT</sub> выше и раздел 3.</p>
+        <p lang="en"><b>The Gaussian tail.</b> For standard noise the excess over u, scaled by the reciprocal hazard a(u) = (1 − Φ(u))/φ(u) ≈ 1/u, tends
+          to Exp(1): the limit is ξ = 0 and σ̃(u) = a(u). The approach is slow. At a finite u the best local shape is the <em>penultimate</em>
+          ξ<sub>u</sub> = a′(u) = u·a(u) − 1 ≈ −1/u², which is negative: the Gaussian tail falls faster than any exponential. That is why a GPD fitted
+          to Gaussian noise gives ξ̂ slightly below 0 and why the extrapolated q<sub>EVT</sub> comes out too low (the “ξ = 0” option above).
+          Excesses are also small: the mean excess e(u) = φ(u)/(1 − Φ(u)) − u ≈ 1/u <em>shrinks</em> as u grows, while for a Pareto tail it grows linearly.</p>
+        <p lang="ru"><b>Хвост гаусса.</b> Для стандартного шума превышение над u, нормированное обратной функцией риска a(u) = (1 − Φ(u))/φ(u) ≈ 1/u,
+          стремится к Exp(1): предел — ξ = 0 и σ̃(u) = a(u). Сходимость медленная. При конечном u наилучшая локальная форма — <em>предпредельная</em>
+          ξ<sub>u</sub> = a′(u) = u·a(u) − 1 ≈ −1/u², она отрицательна: гауссов хвост падает быстрее любой экспоненты. Поэтому GPD, подогнанная к
+          гауссову шуму, даёт ξ̂ чуть ниже 0, а экстраполированный q<sub>EVT</sub> получается заниженным (вариант «ξ = 0» выше). Превышения к тому же
+          малы: среднее превышение e(u) = φ(u)/(1 − Φ(u)) − u ≈ 1/u <em>уменьшается</em> с ростом u, а у хвоста Парето растёт линейно.</p>
+        <div class="ctl-row2">
+          <div class="ctl" data-k="gpd.u" data-min="1" data-max="5" data-step="0.1" data-en="Threshold u (in σ)" data-ru="Порог u (в σ)"></div>
+          <div class="ctl" data-k="gpd.xi" data-min="-0.5" data-max="0.9" data-step="0.05" data-en="Your shape ξ" data-ru="Ваша форма ξ"></div>
+        </div>
+        <div class="tiles" id="s0-gpd-tiles" style="margin-top:12px"></div>
+        <div class="legend">
+          <span class="key"><span class="swatch line" style="background:var(--ink)"></span><span lang="en">Gaussian, exact</span><span lang="ru">гаусс, точно</span></span>
+          <span class="key"><span class="swatch line dashed" style="border-color:var(--muted)"></span><span lang="en">GPD ξ = 0 (limit)</span><span lang="ru">GPD ξ = 0 (предел)</span></span>
+          <span class="key"><span class="swatch line" style="background:var(--series-3)"></span><span lang="en">GPD ξ = ξ<sub>u</sub> (penultimate)</span><span lang="ru">GPD ξ = ξ<sub>u</sub> (предпредельная)</span></span>
+          <span class="key"><span class="swatch line" style="background:var(--series-1)"></span><span lang="en">GPD, your ξ</span><span lang="ru">GPD, ваша ξ</span></span>
+        </div>
+        <div class="two">
+          <div><div class="panel-label"><span lang="en">Survival of the excess P(X − u &gt; y | X &gt; u), log scale; all GPDs have σ̃ = a(u)</span><span lang="ru">Хвост превышения P(X − u &gt; y | X &gt; u), лог. шкала; у всех GPD σ̃ = a(u)</span></div><div id="p0-gpd-surv"></div></div>
+          <div><div class="panel-label"><span lang="en">Mean excess e(v) = E[X − v | X &gt; v] against the level v (in σ)</span><span lang="ru">Среднее превышение e(v) = E[X − v | X &gt; v] в зависимости от уровня v (в σ)</span></div><div id="p0-gpd-me"></div></div>
+        </div>
+        <p class="hint" id="s0-gpd-text"></p>
+      </div>
+
       <div class="card">
         <div class="card-head"><h3><span lang="en">How to decide: an anomaly of the noise, or an extreme value?</span><span lang="ru">Как решить: аномалия шума или экстремальное значение?</span></h3></div>
         <ol class="steps">

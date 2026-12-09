@@ -1,6 +1,6 @@
 import * as C from "./core.js";
 import { LinePlot, BarPlot, Heatmap, RingGraph, fmt, color } from "./charts.js";
-import { noiseVsExtreme, repeatDecision, twoSidedTail, muR, gpdTail } from "./evt_basics.js";
+import { noiseVsExtreme, repeatDecision, twoSidedTail, muR, gpdTail, normalSf, reciprocalHazard, penultimateShape, gaussianMeanExcess, gpdSurvival } from "./evt_basics.js";
 
 const $ = (id) => document.getElementById(id);
 const root = document.documentElement;
@@ -25,6 +25,7 @@ const el = (tag, cls, text) => {
 const DEFAULTS = {
   case: "nd",
   intro: { m: 0, sigma: 1, n: 2000, seed: 1, k: 3, event: false, amp: 6, baselineShare: 0.6, q: 0.95, a: 0.05, tail: "fit" },
+  gpd: { u: 3, xi: 0.3 },
   sig: {
     n: 1500, seed: 42, periods: [300, 97, 41], amplitudes: [1, 0.6, 0.3], phases: [0, 0.3, 0.6],
     sigma: 0.3, hurst: 0.75, magnitude: 8, onset: 1000, duration: 150, envelope: "exp",
@@ -208,6 +209,7 @@ function commit(key, value) {
   if (path.startsWith("evalb.")) { syncControls(); evalDirty = true; invalidate("s6"); return; }
   if (path.startsWith("train.")) { syncControls(); return; }
   if (path.startsWith("tg.")) { syncControls(); invalidate("s8"); return; }
+  if (path.startsWith("gpd.")) { syncControls(); invalidate("s0"); return; }
   if (path.startsWith("intro.")) { syncControls(); s0Repeat = null; invalidate("s0"); return; }
   clampState();
   syncControls();
@@ -272,6 +274,8 @@ const p0 = {
   series: new LinePlot("p0-series", { height: 230 }),
   collected: new LinePlot("p0-collected", { height: 200 }),
   tail: new LinePlot("p0-tail", { height: 230 }),
+  gpdSurv: new LinePlot("p0-gpd-surv", { height: 230 }),
+  gpdMe: new LinePlot("p0-gpd-me", { height: 230 }),
 };
 const getIntro = memo((o) => noiseVsExtreme(o));
 let s0Repeat = null;
@@ -405,6 +409,7 @@ renderers.s0 = () => {
     ks.map((kk) => { const al = twoSidedTail(kk); return [fmt(kk, 1), fmt(al, 4), ...[1, 2, 3].map((r) => fmt(muR(al, r), 0))]; }),
     (r) => Math.abs(ks[r] - k) < 1e-9);
 
+  renderGpd(d);
   $("s0-repeat-stat").textContent = s0Repeat
     ? L(
       `${s0Repeat.draws} records: ±${fmt(k, 1)}σ crossed ${fmt(s0Repeat.band, 1)} times per record; a false EVT extreme in ${pct(s0Repeat.falseRate)} of event-free records (nominal ${pct(o.a)})` +
@@ -414,6 +419,73 @@ renderers.s0 = () => {
     )
     : L("Checks the level a: how often pure noise produces a false EVT extreme.", "Проверяет уровень a: как часто чистый шум даёт ложный экстремум EVT.");
 };
+// GPD subsection: the exact Gaussian excess tail against GPDs with the matched scale σ̃ = a(u).
+function renderGpd(d) {
+  const { u, xi } = state.gpd;
+  const a = reciprocalHazard(u), xiU = penultimateShape(u), base = normalSf(u);
+  const G = 160, yMax = 12 * a, ys = Array.from({ length: G }, (_, i) => (yMax * i) / (G - 1));
+  const pos = (v) => (v > 0 ? v : NaN);
+  const gauss = ys.map((y) => pos(normalSf(u + y) / base));
+  const exp0 = ys.map((y) => gpdSurvival(y, 0, a));
+  const pen = ys.map((y) => pos(gpdSurvival(y, xiU, a)));
+  const mine = ys.map((y) => pos(gpdSurvival(y, xi, a)));
+  p0.gpdSurv.update({
+    n: G, x: (i) => ys[i], logY: true, yDomain: [1e-10, 1],
+    series: [
+      { y: gauss, color: "--ink", width: 2 },
+      { y: exp0, color: "--muted", width: 1.25, dash: [5, 4] },
+      { y: pen, color: "--series-3", width: 1.5 },
+      { y: mine, color: "--series-1", width: 2 },
+    ],
+    xLabel: L("excess y (in σ)", "превышение y (в σ)"), xFormat: (v) => fmt(v, 1),
+    tooltip: (i) => ({ title: `y = ${fmt(ys[i], 2)}σ`, rows: [
+      { value: fmt(gauss[i], 3), label: L("Gaussian", "гаусс"), color: "--ink" },
+      { value: fmt(exp0[i], 3), label: "ξ = 0", color: "--muted" },
+      { value: fmt(pen[i], 3), label: `ξ_u = ${fmt(xiU, 3)}`, color: "--series-3" },
+      { value: fmt(mine[i], 3), label: `ξ = ${fmt(xi, 2)}`, color: "--series-1" },
+    ] }),
+  });
+  const V = 140, vs = Array.from({ length: V }, (_, i) => 0.5 + (5.5 * i) / (V - 1));
+  const meLine = (shape) => vs.map((v) => (v < u || shape >= 1 ? NaN : (a + shape * (v - u)) / (1 - shape)));
+  const gme = vs.map(gaussianMeanExcess);
+  p0.gpdMe.update({
+    n: V, x: (i) => vs[i], yDomain: [0, Math.max(1.6, ...meLine(xi).filter(Number.isFinite)) * 1.05],
+    series: [
+      { y: gme, color: "--ink", width: 2 },
+      { y: vs.map((v) => (v < u ? NaN : a)), color: "--muted", width: 1.25, dash: [5, 4] },
+      { y: meLine(xiU), color: "--series-3", width: 1.5 },
+      { y: meLine(xi), color: "--series-1", width: 2 },
+      { y: vs.map((v) => 1 / v), color: "--axis", width: 1, dash: [2, 3], noDot: true },
+    ],
+    vlines: [{ x: u, color: "--ink-2", dash: [4, 3], label: `u = ${fmt(u, 1)}` }],
+    xLabel: L("level v (in σ)", "уровень v (в σ)"), xFormat: (v) => fmt(v, 1),
+    tooltip: (i) => ({ title: `v = ${fmt(vs[i], 2)}σ`, rows: [
+      { value: fmt(gme[i], 3), label: L("Gaussian e(v)", "гаусс e(v)"), color: "--ink" },
+      { value: fmt(1 / vs[i], 3), label: "1/v", color: "--axis" },
+      { value: fmt(meLine(xi)[i], 3), label: L(`GPD ξ = ${fmt(xi, 2)}`, `GPD ξ = ${fmt(xi, 2)}`), color: "--series-1" },
+    ] }),
+  });
+
+  // Where would one more 1-in-a-million excess lie under each law?
+  const level = (surv) => { let lo = 0, hi = 200; for (let i = 0; i < 80; i++) { const mid = (lo + hi) / 2; if (surv(mid) > 1e-6) lo = mid; else hi = mid; } return lo; };
+  const yG = level((y) => normalSf(u + y) / base), y0 = level((y) => gpdSurvival(y, 0, a)), yMine = level((y) => gpdSurvival(y, xi, a));
+  $("s0-gpd-tiles").replaceChildren(
+    tile(L("Matched scale σ̃(u) = a(u)", "Согласованный масштаб σ̃(u) = a(u)"), fmt(a, 3), L(`≈ 1/u = ${fmt(1 / u, 3)}`, `≈ 1/u = ${fmt(1 / u, 3)}`)),
+    tile(L("Penultimate shape ξ_u", "Предпредельная форма ξ_u"), fmt(xiU, 3), L(`≈ −1/u² = ${fmt(-1 / (u * u), 3)}`, `≈ −1/u² = ${fmt(-1 / (u * u), 3)}`)),
+    tile(L("Fitted ξ̂ in the record above", "Подогнанная ξ̂ в записи выше"), fmt(d.fit.shape, 3),
+      L(`u = ${fmt(d.u, 2)}σ there, ξ_u(${fmt(d.u, 2)}) = ${fmt(penultimateShape(d.u), 3)}`, `там u = ${fmt(d.u, 2)}σ, ξ_u(${fmt(d.u, 2)}) = ${fmt(penultimateShape(d.u), 3)}`)),
+    tile(L("1-in-10⁶ excess over u", "Превышение 1 на 10⁶ над u"), `${fmt(yG, 2)}σ`,
+      L(`Gaussian; ξ = 0: ${fmt(y0, 2)}σ, your ξ: ${fmt(yMine, 2)}σ`, `гаусс; ξ = 0: ${fmt(y0, 2)}σ, ваша ξ: ${fmt(yMine, 2)}σ`)),
+  );
+  $("s0-gpd-text").textContent = L(
+    `At u = ${fmt(u, 1)}σ the exact Gaussian curve bends below the exponential (ξ = 0) and follows the penultimate GPD ξ_u = ${fmt(xiU, 3)} closely. ` +
+      `With ξ = ${fmt(xi, 2)} ${xi > 0 ? "the tail is heavy: an excess the Gaussian makes once in a million samples is " + fmt(yMine / yG, 1) + "× larger" : xi < 0 ? "the tail has an endpoint at " + fmt(a / -xi, 2) + "σ above u" : "the tail is the Gumbel limit itself"}. ` +
+      `Right panel: the Gaussian mean excess falls like 1/v, a Pareto tail (ξ > 0) rises — this "mean residual life" plot is the usual way to see the tail type and choose u.`,
+    `При u = ${fmt(u, 1)}σ точная гауссова кривая загибается ниже экспоненты (ξ = 0) и близко идёт по предпредельной GPD ξ_u = ${fmt(xiU, 3)}. ` +
+      `При ξ = ${fmt(xi, 2)} ${xi > 0 ? "хвост тяжёлый: превышение, которое гаусс даёт раз на миллион отсчётов, в " + fmt(yMine / yG, 1) + " раза больше" : xi < 0 ? "у хвоста есть конечная точка " + fmt(a / -xi, 2) + "σ над u" : "хвост совпадает с пределом Гумбеля"}. ` +
+      `Справа: среднее превышение гаусса падает как 1/v, у хвоста Парето (ξ > 0) — растёт; такой график «средней остаточной жизни» — обычный способ увидеть тип хвоста и выбрать u.`,
+  );
+}
 $("s0-repeat").addEventListener("click", () => {
   const b = $("s0-repeat");
   b.disabled = true;
@@ -1355,7 +1427,7 @@ renderers.s8 = () => {
 // ------------------------------------------------------------ resets
 document.querySelectorAll("[data-reset]").forEach((b) => b.addEventListener("click", () => {
   const what = b.dataset.reset;
-  if (what === "intro") { state.intro = structuredClone(DEFAULTS.intro); s0Repeat = null; }
+  if (what === "intro") { state.intro = structuredClone(DEFAULTS.intro); state.gpd = structuredClone(DEFAULTS.gpd); s0Repeat = null; }
   if (what === "sig") state.sig = structuredClone(DEFAULTS.sig);
   if (what === "nd") state.nd = structuredClone(DEFAULTS.nd);
   if (what === "evt") { state.evt1 = structuredClone(DEFAULTS.evt1); state.evtN = structuredClone(DEFAULTS.evtN); state.graph = structuredClone(DEFAULTS.graph); }

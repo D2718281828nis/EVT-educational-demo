@@ -105,3 +105,21 @@ export function repeatDecision(o, draws = 200) {
   }
   return { draws, falseRate: falseCalls / draws, band: band / draws, hitRate: o.event ? hits / draws : null };
 }
+
+// ------------------------------------------------- the Gaussian tail and the GPD
+const SQRT_2PI = Math.sqrt(2 * Math.PI);
+export const normalPdf = (x) => Math.exp(-0.5 * x * x) / SQRT_2PI;
+/** One-sided 1 − Φ(x). */
+export const normalSf = (x) => 0.5 * erfc(x / Math.SQRT2);
+/** Reciprocal hazard a(u) = (1 − Φ(u))/φ(u): the GPD scale σ̃(u) that the Gaussian excess tends to. */
+export const reciprocalHazard = (u) => normalSf(u) / normalPdf(u);
+/** Penultimate shape ξ_u = a′(u) = u·a(u) − 1 ≈ −1/u²: the best local GPD shape for the Gaussian tail at u. */
+export const penultimateShape = (u) => u * reciprocalHazard(u) - 1;
+/** Gaussian mean excess e(v) = φ(v)/(1 − Φ(v)) − v. */
+export const gaussianMeanExcess = (v) => 1 / reciprocalHazard(v) - v;
+/** GPD survival P(Y > y) = (1 + ξy/σ̃)^(−1/ξ); 0 beyond the endpoint when ξ < 0. */
+export function gpdSurvival(y, shape, scale) {
+  if (Math.abs(shape) < 1e-9) return Math.exp(-y / scale);
+  const t = 1 + shape * y / scale;
+  return t <= 0 ? 0 : t ** (-1 / shape);
+}
