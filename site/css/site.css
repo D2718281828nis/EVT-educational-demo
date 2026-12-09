@@ -15,6 +15,7 @@
   --series-7: #6250d6;
   --band: rgba(235, 104, 52, 0.16);
   --band-neutral: rgba(137, 135, 129, 0.16);
+  --band-critical: rgba(208, 59, 59, 0.14);
   --seq-lo: #eef4fc;
   --seq-hi: #104281;
   --good: #0ca30c;
@@ -42,6 +43,7 @@
     --series-7: #9085e9;
     --band: rgba(217, 89, 38, 0.22);
     --band-neutral: rgba(137, 135, 129, 0.20);
+    --band-critical: rgba(208, 59, 59, 0.24);
     --seq-lo: #1f2329;
     --seq-hi: #9ec5f4;
     --good-ink: #0ca30c;
@@ -64,6 +66,7 @@
   --series-7: #9085e9;
   --band: rgba(217, 89, 38, 0.22);
   --band-neutral: rgba(137, 135, 129, 0.20);
+  --band-critical: rgba(208, 59, 59, 0.24);
   --seq-lo: #1f2329;
   --seq-hi: #9ec5f4;
   --good-ink: #0ca30c;
@@ -401,3 +404,10 @@ q.guard { display: block; margin: 6px 0 2px; padding: 6px 10px; border-left: 3px
 .gpd-why { margin: 14px 0; padding: 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--page); }
 .gpd-why h4 { font-size: 14px; margin-bottom: 8px; }
 .gpd-why .steps { margin-bottom: 10px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.mix-classes { margin: 10px 0 12px; }
+.mix-classes .t-label { display: flex; align-items: center; gap: 6px; font-weight: 600; color: var(--ink); }
+.dec-lab { margin: 4px 0 14px; padding: 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--page); }
+.dec-lab h4 { font-size: 14px; margin-bottom: 6px; }
+.dec-verdict { margin: 0 0 10px; padding: 10px 12px; border-radius: 8px; border-left: 4px solid var(--series-2); background: var(--surface); font-size: 13.5px; color: var(--ink-2); }
+.dec-verdict.extreme { border-left-color: var(--critical); }
+.dec-verdict b { color: var(--ink); }

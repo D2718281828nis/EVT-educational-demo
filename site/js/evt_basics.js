@@ -123,3 +123,63 @@ export function gpdSurvival(y, shape, scale) {
   const t = 1 + shape * y / scale;
   return t <= 0 ? 0 : t ** (-1 / shape);
 }
+
+// --------------------------------------- bulk, anomaly or extreme: Gaussian noise + Pareto shocks
+/** z with P(|Z| > z) = tail for Z ~ N(0, 1), by bisection. */
+export function twoSidedLevel(tail) {
+  let lo = 0, hi = 40;
+  for (let i = 0; i < 90; i++) { const mid = (lo + hi) / 2; if (twoSidedTail(mid) > tail) lo = mid; else hi = mid; }
+  return (lo + hi) / 2;
+}
+/** GPD sample by inversion: y = σ̃((1 − U)^(−ξ) − 1)/ξ. */
+const gpdSample = (uniform, shape, scale) => {
+  const v = 1 - uniform();
+  return Math.abs(shape) < 1e-9 ? -scale * Math.log(v) : (scale * (v ** -shape - 1)) / shape;
+};
+
+/**
+ * x_t = m + σε_t + shock_t. With probability `rate` per sample a shock of size σ·(3 + Y), Y ~ GPD(ξ₀, β), random sign:
+ * a second population with a heavy (Pareto) tail.
+ * Robust background: m̂ = median, σ̂ = 1.4826·MAD (the shocks barely move them); z_t = (x_t − m̂)/σ̂.
+ * Classes: bulk |z| ≤ k; anomaly k < |z| ≤ z*; extreme |z| > z*, where z* is the level that n Gaussian samples
+ * exceed with probability a: P(|Z| > z*) = 1 − (1 − a)^(1/n). Gaussian noise alone puts nothing above z* with probability 1 − a.
+ * The extremes are then collected and their excesses y = |z| − z* are fitted by a GPD. The anomalies are not fitted: their
+ * excesses over k are cut off at z* − k, so a GPD fit there would be biased; they are compared with the Gaussian tail instead.
+ */
+export function bulkAnomalyExtreme(o) {
+  const { n, m, sigma, k, a, rate, shockShape, shockScale, seed } = o;
+  const rng = makeRng(seed, "bulk-anomaly-extreme");
+  const x = new Float64Array(n), shock = new Float64Array(n);
+  for (let t = 0; t < n; t++) {
+    if (rng.uniform() < rate) shock[t] = (rng.uniform() < 0.5 ? -1 : 1) * sigma * (3 + gpdSample(rng.uniform, shockShape, shockScale));
+    x[t] = m + sigma * rng.normal() + shock[t];
+  }
+  const mHat = quantile(x, 0.5);
+  const sHat = 1.4826 * quantile(Array.from(x, (v) => Math.abs(v - mHat)), 0.5);
+  const z = Float64Array.from(x, (v) => (v - mHat) / sHat);
+  const zStar = twoSidedLevel(1 - (1 - a) ** (1 / n));
+  const cls = new Uint8Array(n); // 0 bulk, 1 anomaly, 2 extreme
+  const anomalyExcess = [], extremeExcess = [];
+  const confusion = { shockExtreme: 0, shockAnomaly: 0, shockBulk: 0, noiseExtreme: 0, noiseAnomaly: 0 };
+  for (let t = 0; t < n; t++) {
+    const az = Math.abs(z[t]);
+    cls[t] = az > zStar ? 2 : az > k ? 1 : 0;
+    if (cls[t] === 1) anomalyExcess.push(az - k);
+    if (cls[t] === 2) extremeExcess.push(az - zStar);
+    const isShock = shock[t] !== 0;
+    if (isShock) confusion[cls[t] === 2 ? "shockExtreme" : cls[t] === 1 ? "shockAnomaly" : "shockBulk"]++;
+    else if (cls[t] === 2) confusion.noiseExtreme++;
+    else if (cls[t] === 1) confusion.noiseAnomaly++;
+  }
+  const fitOf = (ex) => (ex.length >= 5 ? gpdFit(ex) : null);
+  return {
+    n, x, z, shock, cls, mHat, sHat, zStar, k,
+    counts: [n - anomalyExcess.length - extremeExcess.length, anomalyExcess.length, extremeExcess.length],
+    expectedAnomalies: n * (twoSidedTail(k) - twoSidedTail(zStar)), expectedNoiseExtremes: n * twoSidedTail(zStar),
+    shocks: confusion.shockExtreme + confusion.shockAnomaly + confusion.shockBulk, confusion,
+    anomalyExcess, extremeExcess, extremeFit: fitOf(extremeExcess),
+    // Threshold stability: the shock excess over z* is GPD(ξ₀, β + ξ₀(z* − 3)) if the noise is ignored.
+    theoryExtreme: { shape: shockShape, scale: shockScale + shockShape * (zStar - 3) },
+    theoryAnomaly: { shape: penultimateShape(k), scale: reciprocalHazard(k) },
+  };
+}

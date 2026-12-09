@@ -1,6 +1,6 @@
 import * as C from "./core.js";
 import { LinePlot, BarPlot, Heatmap, RingGraph, fmt, color } from "./charts.js";
-import { noiseVsExtreme, repeatDecision, twoSidedTail, muR, gpdTail, normalSf, reciprocalHazard, penultimateShape, gaussianMeanExcess, gpdSurvival } from "./evt_basics.js";
+import { noiseVsExtreme, repeatDecision, twoSidedTail, muR, gpdTail, normalSf, reciprocalHazard, penultimateShape, gaussianMeanExcess, gpdSurvival, normalPdf, bulkAnomalyExtreme } from "./evt_basics.js";
 
 const $ = (id) => document.getElementById(id);
 const root = document.documentElement;
@@ -26,6 +26,8 @@ const DEFAULTS = {
   case: "nd",
   intro: { m: 0, sigma: 1, n: 2000, seed: 1, k: 3, event: false, amp: 6, baselineShare: 0.6, q: 0.95, a: 0.05, tail: "fit" },
   gpd: { u: 2, xi: 0.3 },
+  mix: { n: 10000, rate: 0.01, shockShape: 0.35, shockScale: 1.5, seed: 3 },
+  dec: { z: 4, logN: 3, a: 0.05, model: "gauss", compare: "lengths", xi: 0.3 },
   sig: {
     n: 1500, seed: 42, periods: [300, 97, 41], amplitudes: [1, 0.6, 0.3], phases: [0, 0.3, 0.6],
     sigma: 0.3, hurst: 0.75, magnitude: 8, onset: 1000, duration: 150, envelope: "exp",
@@ -209,6 +211,8 @@ function commit(key, value) {
   if (path.startsWith("evalb.")) { syncControls(); evalDirty = true; invalidate("s6"); return; }
   if (path.startsWith("train.")) { syncControls(); return; }
   if (path.startsWith("tg.")) { syncControls(); invalidate("s8"); return; }
+  if (path.startsWith("dec.")) { syncControls(); invalidate("s0"); return; }
+  if (path.startsWith("mix.")) { syncControls(); invalidate("s0"); return; }
   if (path.startsWith("gpd.")) { syncControls(); invalidate("s0"); return; }
   if (path.startsWith("intro.")) { syncControls(); s0Repeat = null; invalidate("s0"); return; }
   clampState();
@@ -279,6 +283,13 @@ const p0 = {
   gpdTs: new LinePlot("p0-gpd-ts", { height: 220 }),
   gpdSorted: new LinePlot("p0-gpd-sorted", { height: 200 }),
   gpdHist: new LinePlot("p0-gpd-hist", { height: 200 }),
+  mixTs: new LinePlot("p0-mix-ts", { height: 250 }),
+  mixHist: new LinePlot("p0-mix-hist", { height: 230 }),
+  mixSurv: new LinePlot("p0-mix-surv", { height: 230 }),
+  mixGpd: new LinePlot("p0-mix-gpd", { height: 220 }),
+  decPi: new LinePlot("p0-dec-pi", { height: 230 }),
+  decMax: new LinePlot("p0-dec-max", { height: 230 }),
+  decLevel: new LinePlot("p0-dec-level", { height: 230 }),
 };
 const getIntro = memo((o) => noiseVsExtreme(o));
 let s0Repeat = null;
@@ -413,6 +424,8 @@ renderers.s0 = () => {
     (r) => Math.abs(ks[r] - k) < 1e-9);
 
   renderGpd(d);
+  renderMix();
+  renderDecision(d);
   $("s0-repeat-stat").textContent = s0Repeat
     ? L(
       `${s0Repeat.draws} records: ±${fmt(k, 1)}σ crossed ${fmt(s0Repeat.band, 1)} times per record; a false EVT extreme in ${pct(s0Repeat.falseRate)} of event-free records (nominal ${pct(o.a)})` +
@@ -422,6 +435,277 @@ renderers.s0 = () => {
     )
     : L("Checks the level a: how often pure noise produces a false EVT extreme.", "Проверяет уровень a: как часто чистый шум даёт ложный экстремум EVT.");
 };
+// Decision explorer: one candidate |z| against the largest value of N background samples.
+const DEC_MODELS = ["gauss", "fit", "gumbel", "heavy"];
+const DEC_COLOR = { gauss: "--ink", fit: "--series-1", gumbel: "--series-3", heavy: "--series-7" };
+const decName = (m) => ({ gauss: L("Gaussian", "гаусс"), fit: "GPD ξ̂", gumbel: "GPD ξ = 0", heavy: L("heavy", "тяжёлый") })[m];
+/** Two-sided background tail P(|Z| > z) for each model; below the threshold the GPD models use the Gaussian. */
+function decTail(model, d, q, xi) {
+  if (model === "fit") return (z) => (z <= d.u ? twoSidedTail(z) : gpdTail(z, d.u, q, d.fit.shape, d.fit.scale));
+  if (model === "gumbel") return (z) => (z <= d.u ? twoSidedTail(z) : gpdTail(z, d.u, q, 0, d.meanExcess));
+  if (model === "heavy") { const t2 = twoSidedTail(2), s2 = reciprocalHazard(2); return (z) => (z < 2 ? twoSidedTail(z) : t2 * gpdSurvival(z - 2, xi, s2)); }
+  return twoSidedTail;
+}
+/** π = 1 − (1 − P)^N, stable for tiny P. */
+const decPi = (P, N) => (P >= 1 ? 1 : -Math.expm1(N * Math.log1p(-P)));
+/** z*(N): P(z*) = 1 − (1 − a)^(1/N). */
+function decLevel(tail, N, a) {
+  const target = -Math.expm1(Math.log1p(-a) / N);
+  let lo = 0, hi = 1e7;
+  for (let i = 0; i < 120; i++) { const mid = (lo + hi) / 2; if (tail(mid) > target) lo = mid; else hi = mid; }
+  return (lo + hi) / 2;
+}
+/** Largest N for which z is still an extreme: (1 − P)^N ≥ 1 − a. */
+const decMaxN = (P, a) => (P <= 0 ? Infinity : Math.log1p(-a) / Math.log1p(-P));
+const fmtN = (N) => (!Number.isFinite(N) ? "∞" : N >= 1e5 ? N.toExponential(1) : String(Math.round(N)));
+
+function renderDecision(d) {
+  const o = state.dec, q = state.intro.q, N = Math.round(10 ** o.logN), a = o.a, z0 = o.z;
+  const tails = Object.fromEntries(DEC_MODELS.map((m) => [m, decTail(m, d, q, o.xi)]));
+  const tail = tails[o.model];
+  const P = tail(z0), pi = decPi(P, N), zs = decLevel(tail, N, a), nMax = decMaxN(P, a);
+  const extreme = pi < a;
+
+  $("s0-dec-tiles").replaceChildren(
+    tile(L("Tail probability P(|Z| > z)", "Хвостовая вероятность P(|Z| > z)"), fmt(P, 3), decName(o.model)),
+    tile(L("Return period 1/P", "Период повторяемости 1/P"), fmtN(1 / P), L("samples per such value", "отсчётов на одно такое значение")),
+    tile(L("Expected count N·P", "Ожидаемое число N·P"), fmt(N * P, 3), L(`in N = ${fmtN(N)}`, `за N = ${fmtN(N)}`)),
+    tile("π(z)", fmt(pi, 3), L(`vs a = ${fmt(a, 3)}`, `против a = ${fmt(a, 3)}`), extreme ? "bad" : "ok"),
+    tile(L("Extreme level z*(N)", "Уровень экстремума z*(N)"), fmt(zs, 2), L(`3σ crossings expected: ${fmt(N * twoSidedTail(3), 2)}`, `ожидается пересечений 3σ: ${fmt(N * twoSidedTail(3), 2)}`)),
+    tile(L("Still extreme up to N", "Экстремум до N"), fmtN(nMax), L("longer records make it ordinary", "в более длинной записи оно обычное")),
+  );
+  const v = $("s0-dec-verdict");
+  v.className = `dec-verdict${extreme ? " extreme" : ""}`;
+  v.textContent = extreme
+    ? L(`|z| = ${fmt(z0, 2)} in a record of ${fmtN(N)}: EXTREME VALUE. Pure background would reach it with probability π = ${fmt(pi, 3)} < a = ${fmt(a, 3)}; it lies above z* = ${fmt(zs, 2)}.`,
+      `|z| = ${fmt(z0, 2)} в записи длины ${fmtN(N)}: ЭКСТРЕМАЛЬНОЕ ЗНАЧЕНИЕ. Чистый фон достиг бы его с вероятностью π = ${fmt(pi, 3)} < a = ${fmt(a, 3)}; оно выше z* = ${fmt(zs, 2)}.`)
+    : L(`|z| = ${fmt(z0, 2)} in a record of ${fmtN(N)}: ANOMALY OF THE NOISE${z0 > 3 ? " (it does cross 3σ)" : ""}. The background reaches it with probability π = ${fmt(pi, 3)} ≥ a = ${fmt(a, 3)}; an extreme would need |z| > ${fmt(zs, 2)}.`,
+      `|z| = ${fmt(z0, 2)} в записи длины ${fmtN(N)}: АНОМАЛИЯ ШУМА${z0 > 3 ? " (хотя 3σ пересечена)" : ""}. Фон достигает его с вероятностью π = ${fmt(pi, 3)} ≥ a = ${fmt(a, 3)}; для экстремума нужно |z| > ${fmt(zs, 2)}.`);
+
+  // Faint comparison curves: { tail, N, a, color, label }.
+  const LENGTHS = [1e2, 1e3, 1e4, 1e5, 1e6], LEVELS = [0.01, 0.05, 0.2];
+  const faint = o.compare === "lengths" ? LENGTHS.map((n) => ({ tail, N: n, a, color: DEC_COLOR[o.model], label: `N = 10${["²", "³", "⁴", "⁵", "⁶"][LENGTHS.indexOf(n)]}` }))
+    : o.compare === "models" ? DEC_MODELS.filter((m) => m !== o.model).map((m) => ({ tail: tails[m], N, a, color: DEC_COLOR[m], label: decName(m) }))
+      : LEVELS.map((lv) => ({ tail, N, a: lv, color: DEC_COLOR[o.model], label: `a = ${lv}` }));
+
+  // ① π(z)
+  const zHi = Math.min(60, Math.max(9, z0 + 1.5, decLevel(tail, N, Math.min(a, 0.01)) * 1.15));
+  const G = 500, gz = Array.from({ length: G }, (_, i) => 1 + ((zHi - 1) * i) / (G - 1));
+  const piOf = (c) => gz.map((z) => decPi(c.tail(z), c.N));
+  const mainPi = piOf({ tail, N });
+  p0.decPi.update({
+    n: G, x: (i) => gz[i], yDomain: [0, 1.02],
+    bands: [{ x0: zs, x1: zHi, color: "--band-critical" }],
+    series: [...faint.map((c) => ({ y: piOf(c), color: c.color, width: 1, alpha: 0.4, noDot: true })), { y: mainPi, color: DEC_COLOR[o.model], width: 2.5 }],
+    hlines: [...(o.compare === "levels" ? LEVELS.map((lv) => ({ y: lv, color: "--muted", dash: [2, 3] })) : []), { y: a, color: "--critical", dash: [5, 4], label: `a = ${fmt(a, 3)}`, side: "left" }],
+    vlines: [{ x: 3, color: "--ink-2", dash: [4, 3], label: "3σ" }, { x: zs, color: "--critical", label: `z* = ${fmt(zs, 2)}`, row: 1 }, { x: z0, color: "--series-2", label: L("candidate", "кандидат"), row: 2 }],
+    points: [{ x: z0, y: pi, color: extreme ? "--critical" : "--series-2", r: 5 }],
+    xLabel: "|z|", xFormat: (x) => fmt(x, 1),
+    tooltip: (i) => ({ title: `|z| = ${fmt(gz[i], 2)}`, rows: [
+      { value: fmt(mainPi[i], 3), label: `π, ${decName(o.model)}, N = ${fmtN(N)}`, color: DEC_COLOR[o.model] },
+      ...faint.map((c) => ({ value: fmt(decPi(c.tail(gz[i]), c.N), 3), label: c.label, color: c.color })),
+      { value: mainPi[i] < a ? L("extreme", "экстремум") : L("anomaly / bulk", "аномалия / масса"), label: "" },
+    ] }),
+  });
+
+  // ② max-of-N density: d/dz (1 − P(z))^N
+  const cdfMax = (c) => gz.map((z) => Math.exp(c.N * Math.log1p(-Math.min(c.tail(z), 1 - 1e-15))));
+  const dens = (c) => { const F = cdfMax(c); return F.map((_, i) => (i === 0 ? 0 : (F[i] - F[i - 1]) / (gz[i] - gz[i - 1]))); };
+  const mainD = dens({ tail, N });
+  const faintD = o.compare === "levels" ? [] : faint.map(dens);
+  const shade = [];
+  for (let i = 1; i < G; i++) if (gz[i] >= z0) shade.push({ x0: gz[i - 1], x1: gz[i], y0: 0, y1: mainD[i], color: extreme ? "--band-critical" : "--band" });
+  const dTop = Math.max(...mainD) * 1.15 || 1;
+  p0.decMax.update({
+    n: G, x: (i) => gz[i], yDomain: [0, dTop],
+    bands: shade,
+    series: [...faintD.map((y, j) => ({ y, color: faint[j].color, width: 1, alpha: 0.4, noDot: true })), { y: mainD, color: DEC_COLOR[o.model], width: 2.5 }],
+    vlines: [{ x: z0, color: "--series-2", label: L(`candidate · π = ${fmt(pi, 3)}`, `кандидат · π = ${fmt(pi, 3)}`) }, { x: zs, color: "--critical", label: "z*", row: 1 },
+      ...(o.compare === "levels" ? LEVELS.map((lv) => ({ x: decLevel(tail, N, lv), color: "--muted", dash: [2, 3] })) : [])],
+    xLabel: L("largest |z| of N noise samples", "наибольшее |z| из N отсчётов шума"), xFormat: (x) => fmt(x, 1),
+    tooltip: (i) => ({ title: `|z| = ${fmt(gz[i], 2)}`, rows: [
+      { value: fmt(mainD[i], 3), label: L("density of the maximum", "плотность максимума"), color: DEC_COLOR[o.model] },
+      { value: fmt(decPi(tail(gz[i]), N), 3), label: L("P(max > z) = π", "P(max > z) = π") },
+    ] }),
+  });
+
+  // ③ z*(N) over N
+  const NG = 120, ns = Array.from({ length: NG }, (_, i) => 10 ** (1 + (6 * i) / (NG - 1)));
+  const lvl = (c) => ns.map((n) => decLevel(c.tail, n, c.a));
+  const mainL = lvl({ tail, a });
+  const faintL = o.compare === "lengths" ? [] : faint.map(lvl);
+  const lTop = Math.max(z0, ...mainL, ...faintL.flat()) * 1.08;
+  p0.decLevel.update({
+    n: NG, x: (i) => ns[i], logX: true, yDomain: [0, lTop],
+    bands: Number.isFinite(nMax) && nMax > 10 ? [{ x0: 10, x1: Math.min(nMax, 1e7), y0: 0, y1: lTop, color: "--band-critical" }] : nMax >= 1e7 ? [{ x0: 10, x1: 1e7, color: "--band-critical" }] : [],
+    series: [...faintL.map((y, j) => ({ y, color: faint[j].color, width: 1, alpha: 0.45, noDot: true })), { y: mainL, color: DEC_COLOR[o.model], width: 2.5 }],
+    hlines: [{ y: 3, color: "--ink-2", dash: [5, 4], label: L("3σ rule: the same for every N", "правило 3σ: одно для любого N"), side: "left" },
+      { y: z0, color: "--series-2", label: L(`candidate ${fmt(z0, 2)}`, `кандидат ${fmt(z0, 2)}`) }],
+    vlines: [{ x: N, color: "--ink", dash: [3, 3], label: `N = ${fmtN(N)}` }],
+    xLabel: "N",
+    tooltip: (i) => ({ title: `N = ${fmtN(ns[i])}`, rows: [
+      { value: fmt(mainL[i], 2), label: `z*, ${decName(o.model)}`, color: DEC_COLOR[o.model] },
+      ...faintL.map((y, j) => ({ value: fmt(y[i], 2), label: faint[j].label, color: faint[j].color })),
+      { value: fmt(ns[i] * twoSidedTail(3), 2), label: L("3σ crossings by pure noise", "пересечений 3σ чистым шумом") },
+    ] }),
+  });
+  $("s0-dec-level-text").textContent = L(
+    `Red zone: record lengths for which |z| = ${fmt(z0, 2)} is an extreme (N ≤ ${fmtN(nMax)}). z*(N) grows roughly like √(2 ln N) for a Gaussian and like N^ξ for a heavy tail, ` +
+      `while the 3σ line stays flat — so a long record always has 3σ crossings that are not extremes.`,
+    `Красная зона: длины записи, при которых |z| = ${fmt(z0, 2)} — экстремум (N ≤ ${fmtN(nMax)}). z*(N) растёт примерно как √(2 ln N) для гаусса и как N^ξ для тяжёлого хвоста, ` +
+      `а линия 3σ остаётся плоской — поэтому в длинной записи всегда есть пересечения 3σ, которые не экстремумы.`,
+  );
+
+  const rowsN = [...new Set([1e2, 1e3, 1e4, 1e5, 1e6, 1e7, N])].sort((x, y) => x - y);
+  table("s0-dec-table", ["N", ...DEC_MODELS.map(decName), L("3σ crossings", "пересеч. 3σ")],
+    rowsN.map((n) => [fmtN(n), ...DEC_MODELS.map((m) => ({ text: fmt(decLevel(tails[m], n, a), 2), cls: m === o.model ? "best" : "" })), fmt(n * twoSidedTail(3), 1)]),
+    (r) => rowsN[r] === N);
+}
+// Bulk / anomaly / extreme on a record of Gaussian noise plus Pareto shocks.
+const getMix = memo((o) => bulkAnomalyExtreme(o));
+const MIX_COLOR = ["--series-1", "--series-2", "--critical"];
+const mixName = (c) => [L("bulk", "основная масса"), L("anomaly", "аномалия"), L("extreme (EVT)", "экстремум (EVT)")][c];
+function renderMix() {
+  const { m, sigma, k, a } = state.intro;
+  const d = getMix({ ...state.mix, m, sigma, k, a });
+  const { n, z, cls, zStar } = d;
+  const fit = d.extremeFit, th = d.theoryExtreme;
+
+  $("s0-mix-tiles").replaceChildren(
+    tile(L("Robust background", "Робастный фон"), `m̂ = ${fmt(d.mHat * 1, 2)}, σ̂ = ${fmt(d.sHat, 2)}`, L(`true m = ${fmt(m, 2)}, σ = ${fmt(sigma, 2)}`, `истинные m = ${fmt(m, 2)}, σ = ${fmt(sigma, 2)}`)),
+    tile(L("Extreme level z*", "Уровень экстремума z*"), fmt(zStar, 2), L(`noise of length ${n} passes it with prob. a = ${fmt(a, 2)}`, `шум длины ${n} проходит его с вер. a = ${fmt(a, 2)}`)),
+    tile(L("Anomalies", "Аномалии"), String(d.counts[1]), L(`pure noise would give ${fmt(d.expectedAnomalies, 1)}`, `чистый шум дал бы ${fmt(d.expectedAnomalies, 1)}`)),
+    tile(L("Extremes", "Экстремумы"), String(d.counts[2]), L(`pure noise would give ${fmt(d.expectedNoiseExtremes, 2)}`, `чистый шум дал бы ${fmt(d.expectedNoiseExtremes, 2)}`)),
+    tile(L("GPD of the extremes", "GPD экстремумов"), fit ? `ξ̂ = ${fmt(fit.shape, 2)}` : "—",
+      fit ? L(`σ̂ = ${fmt(fit.scale, 2)}; true ξ₀ = ${fmt(th.shape, 2)}, σ̃ = ${fmt(th.scale, 2)}`, `σ̂ = ${fmt(fit.scale, 2)}; истинные ξ₀ = ${fmt(th.shape, 2)}, σ̃ = ${fmt(th.scale, 2)}`)
+        : L("fewer than 5 extremes: no fit", "меньше 5 экстремумов: подгонки нет")),
+  );
+
+  // ① time series
+  const points = [];
+  for (let t = 0; t < n; t++) {
+    if (d.shock[t] !== 0) points.push({ x: t, y: z[t], color: "--ink", r: 6 });
+    if (cls[t]) points.push({ x: t, y: z[t], color: MIX_COLOR[cls[t]], r: cls[t] === 2 ? 4 : 3 });
+  }
+  const zAbsMax = Math.max(zStar + 1, ...Array.from(z, Math.abs));
+  p0.mixTs.update({
+    n, yDomain: [-zAbsMax * 1.05, zAbsMax * 1.05],
+    series: [{ y: z, color: "--series-1", width: 1, alpha: 0.6 }], points,
+    hlines: [
+      { y: k, color: "--ink-2", dash: [5, 4], label: `+k = ${fmt(k, 1)}`, side: "left" },
+      { y: -k, color: "--ink-2", dash: [5, 4], label: `−k`, side: "left", below: true },
+      { y: zStar, color: "--critical", label: `+z* = ${fmt(zStar, 2)}` },
+      { y: -zStar, color: "--critical", label: `−z*`, below: true },
+    ],
+    xLabel: L("sample t", "отсчёт t"),
+    tooltip: (i) => ({ title: `t = ${i}`, rows: [
+      { value: fmt(z[i], 2), label: "z = (x − m̂)/σ̂", color: MIX_COLOR[cls[i]] },
+      { value: mixName(cls[i]), label: "" },
+      { value: d.shock[i] !== 0 ? L("yes", "да") : L("no", "нет"), label: L("true shock", "истинный удар") },
+    ] }),
+  });
+
+  // ② histogram of z, log count, against the Gaussian count n·w·φ(z)
+  const w = 0.25, lo = -Math.ceil(zAbsMax / w) * w, bins = Math.round((2 * -lo) / w);
+  const counts = new Array(bins).fill(0);
+  for (const v of z) counts[Math.min(bins - 1, Math.max(0, Math.floor((v - lo) / w)))]++;
+  const bandColor = (c) => { const az = Math.abs(c); return az > zStar ? "--critical" : az > k ? "--series-2" : "--series-1"; };
+  const G = 240, gx = Array.from({ length: G }, (_, i) => lo + (-2 * lo * i) / (G - 1));
+  const gaussCount = gx.map((v) => n * w * normalPdf(v));
+  const floorC = 0.4;
+  p0.mixHist.update({
+    n: G, x: (i) => gx[i], logY: true, yDomain: [floorC, Math.max(...counts) * 2],
+    bands: counts.map((c, b) => (c ? { x0: lo + b * w + 0.02, x1: lo + (b + 1) * w - 0.02, y0: floorC, y1: c, color: bandColor(lo + (b + 0.5) * w) } : null)).filter(Boolean),
+    series: [{ y: gaussCount.map((v) => (v >= floorC * 0.5 ? v : NaN)), color: "--ink", width: 1.5, dash: [5, 4] }],
+    vlines: [{ x: -k, color: "--ink-2", dash: [4, 3] }, { x: k, color: "--ink-2", dash: [4, 3] }, { x: -zStar, color: "--critical" }, { x: zStar, color: "--critical", label: "z*" }],
+    xLabel: "z", xFormat: (v) => fmt(v, 0),
+    tooltip: (i) => {
+      const b = Math.min(bins - 1, Math.max(0, Math.floor((gx[i] - lo) / w)));
+      return { title: `z ∈ [${fmt(lo + b * w, 2)}, ${fmt(lo + (b + 1) * w, 2)})`, rows: [
+        { value: String(counts[b]), label: L("values", "значений"), color: bandColor(lo + (b + 0.5) * w) },
+        { value: fmt(n * w * normalPdf(lo + (b + 0.5) * w), 2), label: L("Gaussian expects", "гаусс ожидает"), color: "--ink" },
+      ] };
+    },
+  });
+
+  // ③ tail P(|Z| > z): empirical points by class, Gaussian curve, GPD of the extremes
+  const tail = [];
+  for (let t = 0; t < n; t++) if (cls[t]) tail.push({ az: Math.abs(z[t]), c: cls[t] });
+  tail.sort((p, q) => q.az - p.az);
+  const nExt = d.counts[2];
+  const sx0 = k - 0.2, sx1 = Math.max(zStar + 1, tail[0]?.az ?? 0) * 1.03;
+  const S = 200, sx = Array.from({ length: S }, (_, i) => sx0 + ((sx1 - sx0) * i) / (S - 1));
+  const gaussSurv = sx.map((v) => twoSidedTail(v));
+  const gpdSurvLine = sx.map((v) => (fit && v >= zStar ? (nExt / n) * gpdSurvival(v - zStar, fit.shape, fit.scale) : NaN));
+  const yLo = 0.3 / n;
+  p0.mixSurv.update({
+    n: S, x: (i) => sx[i], logY: true, yDomain: [yLo, Math.max(twoSidedTail(sx0), (tail.length + 1) / n) * 1.5],
+    series: [
+      { y: gaussSurv.map((v) => (v > yLo * 0.1 ? v : NaN)), color: "--ink", width: 1.5, dash: [5, 4] },
+      { y: gpdSurvLine.map((v) => (v > 0 ? v : NaN)), color: "--series-7", width: 2 },
+    ],
+    points: tail.map((p, i) => ({ x: p.az, y: (i + 1) / n, color: MIX_COLOR[p.c], r: p.c === 2 ? 3.5 : 3 })),
+    vlines: [{ x: k, color: "--ink-2", dash: [4, 3], label: "k" }, { x: zStar, color: "--critical", label: "z*", row: 1 }],
+    hlines: [{ y: 1 / n, color: "--muted", dash: [2, 3], label: L("1/n: once per record", "1/n: раз за запись") }],
+    xLabel: "|z|", xFormat: (v) => fmt(v, 0),
+    tooltip: (i) => ({ title: `|z| = ${fmt(sx[i], 2)}`, rows: [
+      { value: fmt(gaussSurv[i], 3), label: L("Gaussian P(|Z| > z)", "гаусс P(|Z| > z)"), color: "--ink" },
+      { value: fmt(n * gaussSurv[i], 3), label: L("Gaussian count expected in n", "ожидаемое число по гауссу за n") },
+      { value: fmt(gpdSurvLine[i], 3), label: "GPD", color: "--series-7" },
+      { value: String(tail.filter((p) => p.az > sx[i]).length), label: L("observed values above", "наблюдено значений выше") },
+    ] }),
+  });
+
+  // ④ collected extremes: excess histogram, fitted GPD, true GPD of the shocks, Gaussian excess over z*
+  const ex = d.extremeExcess, span = Math.max(1, ...ex) * 1.05;
+  const nb = Math.max(5, Math.min(20, Math.round(Math.sqrt(ex.length) * 1.5)));
+  const bw = span / nb, hc = new Array(nb).fill(0);
+  for (const y of ex) hc[Math.min(nb - 1, Math.floor(y / bw))]++;
+  const hd = hc.map((c) => c / Math.max(1, ex.length) / bw);
+  const Y = 160, ys = Array.from({ length: Y }, (_, i) => (span * i) / (Y - 1));
+  const fitPdf = ys.map((y) => (fit ? C.gpdPdf(y, fit.shape, fit.scale) : NaN));
+  const truePdf = ys.map((y) => C.gpdPdf(y, th.shape, th.scale));
+  const gaussPdfEx = ys.map((y) => normalPdf(zStar + y) / normalSf(zStar));
+  const top = Math.max(0.05, ...hd, ...fitPdf.filter(Number.isFinite), ...truePdf) * 1.25;
+  p0.mixGpd.update({
+    n: Y, x: (i) => ys[i], yDomain: [0, top],
+    bands: hd.map((v, b) => ({ x0: b * bw + bw * 0.04, x1: (b + 1) * bw - bw * 0.04, y0: 0, y1: v, color: "--band" })),
+    series: [
+      { y: gaussPdfEx, color: "--ink", width: 1.5 },
+      { y: truePdf, color: "--muted", width: 1.25, dash: [5, 4] },
+      { y: fitPdf, color: "--series-7", width: 2 },
+    ],
+    xLabel: L("excess y over z* (in σ)", "превышение y над z* (в σ)"), xFormat: (v) => fmt(v, 1),
+    tooltip: (i) => {
+      const b = Math.min(nb - 1, Math.floor(ys[i] / bw));
+      return { title: `y = ${fmt(ys[i], 2)}`, rows: [
+        { value: String(hc[b]), label: L("extremes in this bin", "экстремумов в корзине") },
+        { value: fmt(fitPdf[i], 3), label: L("fitted GPD", "подогнанная GPD"), color: "--series-7" },
+        { value: fmt(truePdf[i], 3), label: L("true GPD", "истинная GPD"), color: "--muted" },
+        { value: fmt(gaussPdfEx[i], 3), label: L("Gaussian over z*", "гаусс над z*"), color: "--ink" },
+      ] };
+    },
+  });
+
+  const c = d.confusion, noiseBulk = n - d.shocks - c.noiseAnomaly - c.noiseExtreme;
+  table("s0-mix-table", ["", mixName(0), mixName(1), mixName(2)], [
+    [L(`true shocks (${d.shocks})`, `истинные удары (${d.shocks})`), String(c.shockBulk), String(c.shockAnomaly), { text: String(c.shockExtreme), cls: "best" }],
+    [L(`pure noise (${n - d.shocks})`, `чистый шум (${n - d.shocks})`), String(noiseBulk), String(c.noiseAnomaly), { text: String(c.noiseExtreme), cls: c.noiseExtreme ? "best" : "" }],
+  ]);
+  const hz = normalPdf(zStar) / normalSf(zStar);
+  $("s0-mix-text").textContent = L(
+    `Rule: a value is an extreme only if Gaussian noise of length n would reach it with probability below a; then |z| > z* = ${fmt(zStar, 2)}. ` +
+      `${c.shockExtreme} of ${d.shocks} shocks pass it and ${c.noiseExtreme} noise values do (expected ${fmt(d.expectedNoiseExtremes, 2)}). ` +
+      `${c.shockAnomaly + c.shockBulk} smaller shocks stay among the anomalies or the bulk: one value cannot be told from noise when it is no larger than what noise makes. ` +
+      (fit ? `Collected, the extremes fit a GPD with ξ̂ = ${fmt(fit.shape, 2)}${fit.shape > 0 ? " > 0, a heavy Pareto tail" : ""}; ` : `Fewer than 5 extremes: nothing to fit, as expected for pure noise. `) +
+      `Gaussian noise over z* would give excesses of only about 1/z* ≈ ${fmt(1 / zStar, 2)}σ (its density starts at ${fmt(hz, 1)}, off the top of ④).`,
+    `Правило: значение — экстремум, только если гауссов шум длины n достиг бы его с вероятностью меньше a; тогда |z| > z* = ${fmt(zStar, 2)}. ` +
+      `Его проходят ${c.shockExtreme} из ${d.shocks} ударов и ${c.noiseExtreme} значений шума (ожидается ${fmt(d.expectedNoiseExtremes, 2)}). ` +
+      `${c.shockAnomaly + c.shockBulk} меньших ударов остаются среди аномалий или основной массы: одно значение нельзя отличить от шума, если оно не больше того, что даёт шум. ` +
+      (fit ? `Вместе экстремумы ложатся на GPD с ξ̂ = ${fmt(fit.shape, 2)}${fit.shape > 0 ? " > 0 — тяжёлый хвост Парето" : ""}; ` : `Меньше 5 экстремумов: подгонять нечего, как и должно быть для чистого шума. `) +
+      `Гауссов шум над z* дал бы превышения всего около 1/z* ≈ ${fmt(1 / zStar, 2)}σ (его плотность начинается с ${fmt(hz, 1)}, выше края ④).`,
+  );
+}
 // The record of section 0 with its tails beyond ±u, the excesses as stems, and their histogram against the GPD.
 const getTailFit = memo((excess) => (excess.length >= 5 ? C.gpdFit(excess) : null));
 function renderTailSeries(d) {
@@ -1517,7 +1801,7 @@ renderers.s8 = () => {
 // ------------------------------------------------------------ resets
 document.querySelectorAll("[data-reset]").forEach((b) => b.addEventListener("click", () => {
   const what = b.dataset.reset;
-  if (what === "intro") { state.intro = structuredClone(DEFAULTS.intro); state.gpd = structuredClone(DEFAULTS.gpd); s0Repeat = null; }
+  if (what === "intro") { state.intro = structuredClone(DEFAULTS.intro); state.gpd = structuredClone(DEFAULTS.gpd); state.mix = structuredClone(DEFAULTS.mix); state.dec = structuredClone(DEFAULTS.dec); s0Repeat = null; }
   if (what === "sig") state.sig = structuredClone(DEFAULTS.sig);
   if (what === "nd") state.nd = structuredClone(DEFAULTS.nd);
   if (what === "evt") { state.evt1 = structuredClone(DEFAULTS.evt1); state.evtN = structuredClone(DEFAULTS.evtN); state.graph = structuredClone(DEFAULTS.graph); }

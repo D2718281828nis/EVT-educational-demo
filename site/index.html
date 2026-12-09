@@ -272,6 +272,79 @@
         <p class="hint" id="s0-gpd-text"></p>
       </div>
 
+      <div class="card" id="s0-mix">
+        <div class="card-head"><h3><span lang="en">Bulk, anomaly or extreme: telling them apart in one record</span><span lang="ru">Основная масса, аномалия или экстремум: как различить их в одной записи</span></h3></div>
+        <p lang="en">Here the record has two populations: Gaussian noise m + σε<sub>t</sub> and rare <strong>shocks</strong> of size σ(3 + Y), Y ~ GPD(ξ₀, β),
+          a heavy Pareto tail. The shocks are the “real” extreme events. Each point is put in one of three classes by its robust score
+          z = (x − m̂)/σ̂, where m̂ is the median and σ̂ = 1.4826·MAD; the shocks hardly move these two estimates.</p>
+        <p lang="ru">Здесь в записи две совокупности: гауссов шум m + σε<sub>t</sub> и редкие <strong>удары</strong> величины σ(3 + Y), Y ~ GPD(ξ₀, β),
+          с тяжёлым хвостом Парето. Удары — «настоящие» экстремальные события. Каждая точка относится к одному из трёх классов по робастной оценке
+          z = (x − m̂)/σ̂, где m̂ — медиана, σ̂ = 1,4826·MAD; удары почти не сдвигают эти две оценки.</p>
+        <div class="tiles mix-classes">
+          <div class="tile"><div class="t-label"><span class="swatch dot" style="background:var(--series-1)"></span> <span lang="en">bulk</span><span lang="ru">основная масса</span></div>
+            <div class="t-sub">|z| ≤ k</div><div class="t-sub"><span lang="en">ordinary noise</span><span lang="ru">обычный шум</span></div></div>
+          <div class="tile"><div class="t-label"><span class="swatch dot" style="background:var(--series-2)"></span> <span lang="en">anomaly</span><span lang="ru">аномалия</span></div>
+            <div class="t-sub">k &lt; |z| ≤ z*</div><div class="t-sub"><span lang="en">rare, but Gaussian noise of this length produces such values</span><span lang="ru">редко, но гауссов шум такой длины даёт такие значения</span></div></div>
+          <div class="tile"><div class="t-label"><span class="swatch dot" style="background:var(--critical)"></span> <span lang="en">extreme (EVT)</span><span lang="ru">экстремум (EVT)</span></div>
+            <div class="t-sub">|z| &gt; z*, &nbsp; P(|Z| &gt; z*) = 1 − (1 − a)<sup>1/n</sup></div><div class="t-sub"><span lang="en">noise of length n reaches z* only with probability a</span><span lang="ru">шум длины n достигает z* лишь с вероятностью a</span></div></div>
+        </div>
+        <div class="ctl-row3">
+          <div class="ctl" data-k="mix.n" data-min="2000" data-max="30000" data-step="1000" data-en="Length n" data-ru="Длина n"></div>
+          <div class="ctl" data-k="mix.rate" data-min="0" data-max="0.03" data-step="0.001" data-en="Shock rate per sample" data-ru="Частота ударов на отсчёт"></div>
+          <div class="ctl" data-k="mix.seed" data-type="number" data-min="0" data-max="99999" data-step="1" data-en="Seed" data-ru="Seed"></div>
+          <div class="ctl" data-k="mix.shockShape" data-min="0" data-max="0.8" data-step="0.05" data-en="Shock tail ξ₀" data-ru="Хвост ударов ξ₀"></div>
+          <div class="ctl" data-k="mix.shockScale" data-min="0.5" data-max="4" data-step="0.1" data-en="Shock scale β (in σ)" data-ru="Масштаб ударов β (в σ)"></div>
+          <p class="hint" style="margin:0"><span lang="en">m, σ, k and a come from the side panel of section 0. Rate 0 leaves pure noise.</span><span lang="ru">m, σ, k и a берутся из боковой панели раздела 0. Частота 0 — чистый шум.</span></p>
+        </div>
+        <div class="tiles" id="s0-mix-tiles" style="margin-top:12px"></div>
+
+        <div class="panel-label strong"><span lang="en">① The time series: every point coloured by its class</span><span lang="ru">① Временной ряд: каждая точка окрашена по классу</span></div>
+        <div class="legend">
+          <span class="key"><span class="swatch line" style="background:var(--series-1)"></span><span lang="en">bulk</span><span lang="ru">основная масса</span></span>
+          <span class="key"><span class="swatch dot" style="background:var(--series-2)"></span><span lang="en">anomaly</span><span lang="ru">аномалия</span></span>
+          <span class="key"><span class="swatch dot" style="background:var(--critical)"></span><span lang="en">extreme (EVT)</span><span lang="ru">экстремум (EVT)</span></span>
+          <span class="key"><span class="swatch line dashed" style="border-color:var(--ink-2)"></span>±k</span>
+          <span class="key"><span class="swatch line" style="background:var(--critical)"></span>±z*</span>
+          <span class="key"><span class="swatch ring" style="border-color:var(--ink)"></span><span lang="en">true shock (hidden in practice)</span><span lang="ru">истинный удар (на практике неизвестен)</span></span>
+        </div>
+        <div id="p0-mix-ts"></div>
+        <div class="two">
+          <div>
+            <div class="panel-label strong"><span lang="en">② Histogram of z (log count) and the Gaussian it should follow</span><span lang="ru">② Гистограмма z (лог. число) и гауссиана, которой она должна следовать</span></div>
+            <div id="p0-mix-hist"></div>
+            <p class="hint"><span lang="en">On a log scale the Gaussian is a parabola. Bulk and anomalies sit on it; the extremes form “wings” far outside it.</span>
+              <span lang="ru">В логарифмической шкале гауссиана — парабола. Основная масса и аномалии лежат на ней; экстремумы образуют «крылья» далеко за ней.</span></p>
+          </div>
+          <div>
+            <div class="panel-label strong"><span lang="en">③ Tail P(|Z| &gt; z): which law explains each point</span><span lang="ru">③ Хвост P(|Z| &gt; z): какой закон объясняет каждую точку</span></div>
+            <div class="legend">
+              <span class="key"><span class="swatch line dashed" style="border-color:var(--ink)"></span><span lang="en">Gaussian 2(1 − Φ(z))</span><span lang="ru">гаусс 2(1 − Φ(z))</span></span>
+              <span class="key"><span class="swatch line" style="background:var(--series-7)"></span><span lang="en">GPD fitted to the extremes</span><span lang="ru">GPD по экстремумам</span></span>
+            </div>
+            <div id="p0-mix-surv"></div>
+            <p class="hint"><span lang="en">Each point is one value at height (its rank)/n. Anomalies follow the dashed Gaussian; the extremes leave it and follow the GPD line.</span>
+              <span lang="ru">Каждая точка — одно значение на высоте (его ранг)/n. Аномалии идут по пунктирной гауссиане; экстремумы уходят от неё и идут по линии GPD.</span></p>
+          </div>
+        </div>
+        <div class="two">
+          <div>
+            <div class="panel-label strong"><span lang="en">④ All extremes collected: excess y = |z| − z* and the GPD</span><span lang="ru">④ Все экстремумы вместе: превышение y = |z| − z* и GPD</span></div>
+            <div class="legend">
+              <span class="key"><span class="swatch band"></span><span lang="en">extremes</span><span lang="ru">экстремумы</span></span>
+              <span class="key"><span class="swatch line" style="background:var(--series-7)"></span><span lang="en">fitted GPD(ξ̂, σ̂)</span><span lang="ru">подогнанная GPD(ξ̂, σ̂)</span></span>
+              <span class="key"><span class="swatch line dashed" style="border-color:var(--muted)"></span><span lang="en">true GPD of the shocks</span><span lang="ru">истинная GPD ударов</span></span>
+              <span class="key"><span class="swatch line" style="background:var(--ink)"></span><span lang="en">what Gaussian noise would give over z*</span><span lang="ru">что дал бы гауссов шум над z*</span></span>
+            </div>
+            <div id="p0-mix-gpd"></div>
+          </div>
+          <div>
+            <div class="panel-label strong"><span lang="en">How good is the split? (the truth is known only in a simulation)</span><span lang="ru">Насколько хорошо разделение? (истина известна только в симуляции)</span></div>
+            <div class="table-wrap"><table id="s0-mix-table" class="data"></table></div>
+            <p class="hint" id="s0-mix-text"></p>
+          </div>
+        </div>
+      </div>
+
       <div class="card">
         <div class="card-head"><h3><span lang="en">How to decide: an anomaly of the noise, or an extreme value?</span><span lang="ru">Как решить: аномалия шума или экстремальное значение?</span></h3></div>
         <ol class="steps">
@@ -288,6 +361,54 @@
           <li><b>π(z) &lt; a &nbsp;⇔&nbsp; z &gt; q<sub>EVT</sub> = u + GPD<sup>−1</sup>((p − q)/(1 − q)), p = (1 − a)<sup>1/N</sup></b>
             <span lang="en">extreme value: the background cannot explain it at level a; otherwise it is an ordinary anomaly of the noise</span><span lang="ru">экстремальное значение: фон не объясняет его на уровне a; иначе это обычная аномалия шума</span></li>
         </ol>
+        <div class="dec-lab" id="s0-dec">
+          <h4><span lang="en">Decision explorer: put one value on trial</span><span lang="ru">Исследование решения: один кандидат под проверкой</span></h4>
+          <p class="hint"><span lang="en">Choose a candidate |z| and a record length N. The explorer asks the step-5 question: if the record were pure background,
+            how likely is it that its <em>largest</em> value reaches |z|? If that chance π(z) is below a, the background cannot explain the value and it is an
+            extreme; otherwise it is an anomaly the noise makes by itself.</span>
+            <span lang="ru">Выберите кандидата |z| и длину записи N. Исследование задаёт вопрос шага 5: если бы запись была чистым фоном, насколько вероятно, что её
+            <em>наибольшее</em> значение достигнет |z|? Если эта вероятность π(z) меньше a, фон не объясняет значение, и это экстремум; иначе это аномалия,
+            которую шум даёт сам.</span></p>
+          <div class="ctl-row3">
+            <div class="ctl" data-k="dec.z" data-min="2" data-max="8" data-step="0.05" data-en="Candidate |z| (in σ)" data-ru="Кандидат |z| (в σ)"></div>
+            <div class="ctl" data-k="dec.logN" data-min="1" data-max="7" data-step="0.1" data-en="Record length log₁₀ N" data-ru="Длина записи log₁₀ N"></div>
+            <div class="ctl" data-k="dec.a" data-min="0.001" data-max="0.5" data-step="0.001" data-en="Level a" data-ru="Уровень a"></div>
+            <div class="ctl" data-k="dec.model" data-type="select" data-options="gauss:Gaussian, exact tail|gauss:гаусс, точный хвост;fit:GPD fitted on the baseline above (ξ̂)|fit:GPD по фону выше (ξ̂);gumbel:GPD with ξ = 0 on the baseline above|gumbel:GPD с ξ = 0 по фону выше;heavy:heavy background: GPD with ξ below|heavy:тяжёлый фон: GPD с ξ ниже" data-en="Background tail model" data-ru="Модель хвоста фона"></div>
+            <div class="ctl" data-k="dec.compare" data-type="select" data-options="lengths:record lengths N = 10² … 10⁶|lengths:длины записи N = 10² … 10⁶;models:all background models|models:все модели фона;levels:levels a = 0.01, 0.05, 0.2|levels:уровни a = 0,01, 0,05, 0,2" data-en="Faint curves compare" data-ru="Бледные кривые сравнивают"></div>
+            <div class="ctl" data-k="dec.xi" data-min="0" data-max="0.8" data-step="0.05" data-en="ξ of the heavy background" data-ru="ξ тяжёлого фона"></div>
+          </div>
+          <div class="tiles" id="s0-dec-tiles" style="margin-top:12px"></div>
+          <div class="dec-verdict" id="s0-dec-verdict"></div>
+          <div class="two">
+            <div>
+              <div class="panel-label strong"><span lang="en">① π(z) = 1 − (1 − P(z))<sup>N</sup>: chance that noise alone reaches z</span><span lang="ru">① π(z) = 1 − (1 − P(z))<sup>N</sup>: вероятность, что один шум достигнет z</span></div>
+              <div id="p0-dec-pi"></div>
+              <p class="hint"><span lang="en">Red zone π &lt; a: extreme. The curve is an S that moves right as N grows: the same value becomes ordinary in a longer record.</span>
+                <span lang="ru">Красная зона π &lt; a: экстремум. Кривая — буква S, которая сдвигается вправо с ростом N: то же значение становится обычным в более длинной записи.</span></p>
+            </div>
+            <div>
+              <div class="panel-label strong"><span lang="en">② Where the largest of N noise values falls (max-of-N density, GEV-like)</span><span lang="ru">② Куда попадает наибольшее из N значений шума (плотность максимума, как GEV)</span></div>
+              <div id="p0-dec-max"></div>
+              <p class="hint"><span lang="en">The shaded area to the right of the candidate is π(z). A candidate deep in the right tail of this curve is an extreme.</span>
+                <span lang="ru">Закрашенная площадь правее кандидата — это π(z). Кандидат глубоко в правом хвосте этой кривой — экстремум.</span></p>
+            </div>
+          </div>
+          <div class="two">
+            <div>
+              <div class="panel-label strong"><span lang="en">③ Extreme level z*(N) against the record length, and the fixed 3σ rule</span><span lang="ru">③ Уровень экстремума z*(N) в зависимости от длины записи и фиксированное правило 3σ</span></div>
+              <div id="p0-dec-level"></div>
+              <p class="hint" id="s0-dec-level-text"></p>
+            </div>
+            <div>
+              <div class="panel-label strong"><span lang="en">z*(N) for every model at the current a</span><span lang="ru">z*(N) для каждой модели при текущем a</span></div>
+              <div class="table-wrap"><table id="s0-dec-table" class="data"></table></div>
+              <p class="hint"><span lang="en">“fit” and “ξ = 0” come from the record and the POT settings of the side panel; they extrapolate a GPD fitted to its
+                baseline. The row of the current N is highlighted.</span>
+                <span lang="ru">«fit» и «ξ = 0» берутся из записи и настроек POT боковой панели; они экстраполируют GPD, подогнанную по её фону.
+                Строка текущего N выделена.</span></p>
+            </div>
+          </div>
+        </div>
         <div class="note-grid">
           <div class="note"><b><span lang="en">A 3σ anomaly is expected</span><span lang="ru">Аномалия 3σ ожидаема</span></b>
             <span lang="en">In n Gaussian samples about n·α(k) values fall outside ±kσ: 5.4 per 2000 at k = 3. Counting them tells you that the noise is
