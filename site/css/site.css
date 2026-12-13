@@ -274,6 +274,8 @@ table.data th:first-child, table.data td:first-child { text-align: left; }
 table.data thead th { color: var(--ink-2); font-weight: 600; font-size: 12px; }
 table.data tr.hl td { background: color-mix(in srgb, var(--series-1) 10%, transparent); }
 table.data td.best { font-weight: 700; }
+#s0-trace th:nth-child(2) { text-align: left; }
+table.data td.ask { white-space: normal; text-align: left; min-width: 190px; color: var(--ink-2); }
 .badge { display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px; border-radius: 999px; font-size: 12.5px; border: 1px solid; }
 .badge.good { color: var(--good-ink); border-color: var(--good); }
 .badge.serious { color: var(--ink); border-color: var(--serious); }

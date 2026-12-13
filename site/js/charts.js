@@ -178,6 +178,29 @@ export class LinePlot extends Base {
       ctx.beginPath();
       let started = false;
       const off = ser.offset || 0;
+      // Long records: per pixel column only the first, lowest, highest and last value are drawn; the picture is the same.
+      if (!s.x && !s.logX && !s.logY && s.n > 4 * width) {
+        const per = s.n / Math.ceil(width);
+        for (let c = 0; c < Math.ceil(width); c++) {
+          const i0 = Math.floor(c * per), i1 = Math.min(s.n, Math.floor((c + 1) * per));
+          let lo = -1, hi = -1, first = -1, last = -1;
+          for (let i = i0; i < i1; i++) {
+            const v = ser.y[i];
+            if (!Number.isFinite(v)) continue;
+            if (first < 0) first = lo = hi = i;
+            if (v < ser.y[lo]) lo = i;
+            if (v > ser.y[hi]) hi = i;
+            last = i;
+          }
+          if (first < 0) { started = false; continue; }
+          for (const i of [first, Math.min(lo, hi), Math.max(lo, hi), last]) {
+            const x = px(i), y = py(ser.y[i] + off);
+            if (!started) { ctx.moveTo(x, y); started = true; } else ctx.lineTo(x, y);
+          }
+        }
+        ctx.stroke();
+        continue;
+      }
       for (let i = 0; i < s.n; i++) {
         const v = ser.y[i];
         if (!Number.isFinite(v) || (s.logY && v <= 0)) { started = false; continue; }
@@ -187,13 +210,16 @@ export class LinePlot extends Base {
       ctx.stroke();
     }
     ctx.globalAlpha = 1; ctx.setLineDash([]);
+    // Thousands of marks share a few colours: look each CSS colour up once per draw.
+    const seen = new Map();
+    const markColor = (token) => { if (!seen.has(token)) seen.set(token, color(token)); return seen.get(token); };
     for (const st of s.stems || []) {
-      ctx.strokeStyle = color(st.color); ctx.lineWidth = st.width || 2;
+      ctx.strokeStyle = markColor(st.color); ctx.lineWidth = st.width || 2;
       const x = px(st.x);
       ctx.beginPath(); ctx.moveTo(x, py(st.y0)); ctx.lineTo(x, py(st.y1)); ctx.stroke();
     }
     for (const p of s.points || []) {
-      ctx.fillStyle = color(p.color); ctx.strokeStyle = css("--surface"); ctx.lineWidth = 2;
+      ctx.fillStyle = markColor(p.color); ctx.strokeStyle = markColor("--surface"); ctx.lineWidth = 2;
       ctx.beginPath(); ctx.arc(px(p.x), py(p.y), p.r || 4, 0, 2 * Math.PI); ctx.fill(); ctx.stroke();
     }
     ctx.restore();

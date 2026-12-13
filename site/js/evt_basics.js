@@ -1,6 +1,6 @@
 // Section 0: a 3σ exceedance of Gaussian noise versus an extreme value in the
 // sense of EVT. Pure functions, no DOM; the page draws what noiseVsExtreme returns.
-import { makeRng, quantile, gpdFit, gpdPpf } from "./core.js";
+import { makeRng, quantile, quantileSorted, gpdFit, gpdPpf } from "./core.js";
 
 /** Complementary error function (Numerical Recipes erfcc, |relative error| < 1.2e-7). */
 export function erfc(x) {
@@ -28,12 +28,17 @@ export function gpdTail(z, u, q, shape, scale) {
   return t <= 0 ? 0 : (1 - q) * t ** (-1 / shape);
 }
 
+/** π = 1 − (1 − P)^N, stable for tiny P. */
+export const reachProbability = (P, N) => (P >= 1 ? 1 : -Math.expm1(N * Math.log1p(-P)));
+
 /**
  * x_t = m + σ ε_t (+ optional burst). The ±kσ band uses the parameters m, σ.
  * EVT: z_t = |x_t − m| / σ; u = q-quantile of z on the baseline [0, B); GPD on z − u;
  * q_EVT = u + GPD⁻¹((p − q)/(1 − q)) with p = (1 − a)^(1/N); for every exceedance of the band:
  * P̂(z) from the GPD, the expected count N·P̂ on the test part and
  * π = 1 − (1 − P̂)^N, the chance that noise alone reaches z somewhere in the test part.
+ * Short records: below 5 excesses nothing is fitted (`fitted` = false) and ξ = 0, σ̂ = 1 is assumed; at or below u the
+ * baseline's empirical tail is used, and so is its empirical p-quantile when p ≤ q.
  */
 export function noiseVsExtreme(o) {
   const { n, m, sigma, k, seed, event, amp, q, a } = o;
@@ -51,27 +56,34 @@ export function noiseVsExtreme(o) {
   const alpha = twoSidedTail(k);
 
   // POT/GPD on the baseline only, then frozen.
-  const base = z.slice(0, B);
-  const u = quantile(base, q);
+  const base = z.slice(0, B), ascending = base.slice().sort();
+  const u = quantileSorted(ascending, q);
   const excess = Array.from(base).filter((v) => v > u).map((v) => v - u);
   // "gumbel": ξ = 0, the domain of attraction of the Gaussian; the MLE of the scale is then the mean excess.
   const meanExcess = excess.reduce((acc, v) => acc + v, 0) / Math.max(1, excess.length);
-  const fit = excess.length < 5 ? { shape: 0, scale: 1 } : o.tail === "gumbel" ? { shape: 0, scale: meanExcess } : gpdFit(excess);
+  const fitted = excess.length >= 5;
+  const fit = !fitted ? { shape: 0, scale: 1 } : o.tail === "gumbel" ? { shape: 0, scale: meanExcess } : gpdFit(excess);
   const N = n - B;
   // p is chosen so that noise alone exceeds q_EVT somewhere in the N test samples with probability a.
   const p = (1 - a) ** (1 / N);
-  const qEvt = u + gpdPpf((p - q) / (1 - q), fit.shape, fit.scale);
+  const qEvt = p > q ? u + gpdPpf((p - q) / (1 - q), fit.shape, fit.scale) : quantileSorted(ascending, p);
+  const shareAbove = (v) => {
+    let lo = 0, hi = B;
+    while (lo < hi) { const mid = (lo + hi) >> 1; if (ascending[mid] > v) hi = mid; else lo = mid + 1; }
+    return (B - lo) / B;
+  };
+  const tailAt = (v) => (v > u ? gpdTail(v, u, q, fit.shape, fit.scale) : shareAbove(v));
 
   const exceed = [];
   for (let t = 0; t < n; t++) {
     if (z[t] <= k) continue;
-    const tailGpd = gpdTail(z[t], u, q, fit.shape, fit.scale);
+    const tailGpd = tailAt(z[t]);
     const tailNormal = twoSidedTail(z[t]);
     exceed.push({
       t, x: x[t], z: z[t], inBaseline: t < B, fromEvent: burst[t] > 0,
       tailGpd, tailNormal,
       expected: N * tailGpd,
-      pi: 1 - (1 - tailGpd) ** N,
+      pi: reachProbability(tailGpd, N),
       extreme: z[t] > qEvt,
     });
   }
@@ -79,10 +91,22 @@ export function noiseVsExtreme(o) {
   const sorted = Array.from(base).filter((v) => v > u).sort((a, b) => b - a);
   const survival = sorted.map((v, i) => ({ z: v, s: (i + 1) / B }));
   return {
-    n, B, N, onset: event ? onset : null, duration, x, z, burst, alpha, u, qEvt, fit, excessCount: excess.length, meanExcess,
+    n, B, N, onset: event ? onset : null, duration, x, z, burst, alpha, u, qEvt, fit, fitted, tailAt, excessCount: excess.length, meanExcess,
     exceed, survival, p,
     expectedOutside: n * alpha, sdOutside: Math.sqrt(n * alpha * (1 - alpha)),
     arl0Band: 1 / alpha, arl0Evt: 1 / (1 - p),
+  };
+}
+
+/** Every quantity the decision computes for one standardised value z, in the order in which it computes them. */
+export function decisionTrace(d, z, { q, a, k }) {
+  const y = z > d.u ? z - d.u : null;
+  const beyond = y === null ? null : gpdSurvival(y, d.fit.shape, d.fit.scale);
+  const tail = d.tailAt(z), pi = reachProbability(tail, d.N);
+  return {
+    z, y, beyond, tail, expected: d.N * tail, pi,
+    piNormal: reachProbability(twoSidedTail(z), d.N),
+    verdict: z > d.qEvt ? "extreme" : z > k ? "anomaly" : "bulk",
   };
 }
 
@@ -175,7 +199,7 @@ export function bulkAnomalyExtreme(o) {
   return {
     n, x, z, shock, cls, mHat, sHat, zStar, k,
     counts: [n - anomalyExcess.length - extremeExcess.length, anomalyExcess.length, extremeExcess.length],
-    expectedAnomalies: n * (twoSidedTail(k) - twoSidedTail(zStar)), expectedNoiseExtremes: n * twoSidedTail(zStar),
+    expectedAnomalies: n * Math.max(0, twoSidedTail(k) - twoSidedTail(zStar)), expectedNoiseExtremes: n * twoSidedTail(zStar),
     shocks: confusion.shockExtreme + confusion.shockAnomaly + confusion.shockBulk, confusion,
     anomalyExcess, extremeExcess, extremeFit: fitOf(extremeExcess),
     // Threshold stability: the shock excess over z* is GPD(ξ₀, β + ξ₀(z* − 3)) if the noise is ignored.

@@ -149,6 +149,7 @@
         <details class="table-view">
           <summary><span lang="en">Every collected value with its tail probability (table)</span><span lang="ru">Каждое собранное значение и его хвостовая вероятность (таблица)</span></summary>
           <div class="table-wrap"><table id="s0-table" class="data"></table></div>
+          <p class="hint" id="s0-table-note"></p>
         </details>
       </div>
 
@@ -235,6 +236,35 @@
           </div>
           <p class="hint" id="s0-gpd-ts-text"></p>
         </div>
+        <div class="gpd-why" id="s0-gpd-reading">
+          <h4><span lang="en">How to read the formula: P(Y &gt; y) = (1 + ξy/σ̃)<sup>−1/ξ</sup></span><span lang="ru">Как читать формулу: P(Y &gt; y) = (1 + ξy/σ̃)<sup>−1/ξ</sup></span></h4>
+          <p lang="en">Take only the values that passed the threshold u. The formula gives the share of them that went at least y further.
+            At y = 0 it is 1, because all of them passed u; then it falls. The two parameters say how fast.</p>
+          <p lang="ru">Возьмём только значения, прошедшие порог u. Формула даёт долю тех из них, что ушли ещё хотя бы на y дальше.
+            При y = 0 она равна 1, потому что порог прошли все; дальше она убывает. Два параметра говорят, насколько быстро.</p>
+          <div class="note-grid">
+            <div class="note"><b><span lang="en">σ̃ is the length of one step</span><span lang="ru">σ̃ — длина одного шага</span></b>
+              <span lang="en">At ξ = 0 every further σ̃ keeps the same share of values, 1/e ≈ 37 %. So 63 % of the excesses are shorter than one σ̃, and the mean excess is σ̃.</span><span lang="ru">При ξ = 0 каждый следующий шаг σ̃ проходит одна и та же доля значений, 1/e ≈ 37 %. Поэтому 63 % превышений короче одного σ̃, а среднее превышение равно σ̃.</span></div>
+            <div class="note serious"><b><span lang="en">ξ says how the step changes on the way out</span><span lang="ru">ξ говорит, как шаг меняется с удалением</span></b>
+              <span lang="en">At distance y the local step is σ̃ + ξy. If ξ &gt; 0 it grows, and going further gets easier. If ξ = 0 it stays the same. If ξ &lt; 0 it shrinks to zero at y = σ̃/|ξ|, and the tail ends there.</span><span lang="ru">На расстоянии y местный шаг равен σ̃ + ξy. При ξ &gt; 0 он растёт, и уйти ещё дальше всё легче. При ξ = 0 он постоянен. При ξ &lt; 0 он сжимается до нуля при y = σ̃/|ξ|, и хвост там кончается.</span></div>
+            <div class="note good"><b><span lang="en">A higher threshold changes nothing but σ̃</span><span lang="ru">Более высокий порог меняет только σ̃</span></b>
+              <span lang="en">If excesses over u follow GPD(ξ, σ̃), excesses over u + d follow GPD(ξ, σ̃ + ξd): the same ξ. This stability is why a law fitted just above u may be continued to levels nobody has observed.</span><span lang="ru">Если превышения над u подчиняются GPD(ξ, σ̃), то превышения над u + d — GPD(ξ, σ̃ + ξd): ξ та же. Благодаря этой устойчивости закон, подогнанный чуть выше u, можно продолжить на уровни, которых никто не наблюдал.</span></div>
+          </div>
+          <div class="panel-label strong"><span lang="en">How many of the values that passed u go y further</span><span lang="ru">Сколько значений из прошедших u уходят ещё на y дальше</span></div>
+          <div class="table-wrap"><table id="s0-gpd-read" class="data"></table></div>
+          <p class="hint"><span lang="en">Near the threshold the rows almost agree. At 10σ̃ they differ by orders of magnitude, although σ̃ is the same. The decision about extremes is made far out, so ξ matters more than anything else.</span><span lang="ru">Рядом с порогом строки почти совпадают. На 10σ̃ они расходятся на порядки, хотя σ̃ одинаков. Решение об экстремумах принимается далеко от порога, поэтому важнее всего ξ.</span></p>
+          <p lang="en"><b>Where ξ̂ and σ̂ come from.</b> The algorithm takes the m baseline excesses y<sub>1</sub>, …, y<sub>m</sub> and picks the pair that makes them
+            most probable, that is, maximises ℓ(ξ, σ) = −m·ln σ − (1 + 1/ξ)·Σ ln(1 + ξy<sub>i</sub>/σ). The test part takes no part in this, so an event there
+            cannot hide itself by changing the fit.</p>
+          <p lang="ru"><b>Откуда берутся ξ̂ и σ̂.</b> Алгоритм берёт m превышений фона y<sub>1</sub>, …, y<sub>m</sub> и выбирает пару, при которой они
+            наиболее вероятны, то есть максимизирует ℓ(ξ, σ) = −m·ln σ − (1 + 1/ξ)·Σ ln(1 + ξy<sub>i</sub>/σ). Тестовая часть в этом не участвует, поэтому
+            событие в ней не может спрятаться, изменив подгонку.</p>
+          <p lang="en"><b>From the excess back to the value.</b> The GPD speaks only about values above u, and only a share 1 − q of the background gets there.
+            So for one background sample P̂(|Z| &gt; z) = (1 − q)·P(Y &gt; z − u).</p>
+          <p lang="ru"><b>От превышения обратно к значению.</b> GPD говорит только о значениях выше u, а туда попадает лишь доля 1 − q фона.
+            Поэтому для одного отсчёта фона P̂(|Z| &gt; z) = (1 − q)·P(Y &gt; z − u).</p>
+          <p class="hint" id="s0-gpd-read-text"></p>
+        </div>
         <p lang="en" style="margin-top:12px"><b>Why it matters for EVT.</b> The Pickands–Balkema–de Haan theorem says that for practically any distribution whose
           maxima have a limit law (GEV with shape ξ), the excesses over u tend to the GPD with the <em>same</em> ξ as u grows:
           sup<sub>y</sub> |P(X − u ≤ y | X &gt; u) − H<sub>ξ, σ̃(u)</sub>(y)| → 0. So we never need the whole law of the noise:
@@ -290,7 +320,7 @@
             <div class="t-sub">|z| &gt; z*, &nbsp; P(|Z| &gt; z*) = 1 − (1 − a)<sup>1/n</sup></div><div class="t-sub"><span lang="en">noise of length n reaches z* only with probability a</span><span lang="ru">шум длины n достигает z* лишь с вероятностью a</span></div></div>
         </div>
         <div class="ctl-row3">
-          <div class="ctl" data-k="mix.n" data-min="2000" data-max="30000" data-step="1000" data-en="Length n" data-ru="Длина n"></div>
+          <div class="ctl" data-k="mix.n" data-min="100" data-max="50000" data-step="100" data-en="Length n" data-ru="Длина n"></div>
           <div class="ctl" data-k="mix.rate" data-min="0" data-max="0.03" data-step="0.001" data-en="Shock rate per sample" data-ru="Частота ударов на отсчёт"></div>
           <div class="ctl" data-k="mix.seed" data-type="number" data-min="0" data-max="99999" data-step="1" data-en="Seed" data-ru="Seed"></div>
           <div class="ctl" data-k="mix.shockShape" data-min="0" data-max="0.8" data-step="0.05" data-en="Shock tail ξ₀" data-ru="Хвост ударов ξ₀"></div>
@@ -362,6 +392,29 @@
           <li><b>π(z) &lt; a &nbsp;⇔&nbsp; z &gt; q<sub>EVT</sub> = u + GPD<sup>−1</sup>((p − q)/(1 − q)), p = (1 − a)<sup>1/N</sup></b>
             <span lang="en">extreme value: the background cannot explain it at level a; otherwise it is an ordinary anomaly of the noise</span><span lang="ru">экстремальное значение: фон не объясняет его на уровне a; иначе это обычная аномалия шума</span></li>
         </ol>
+        <div class="dec-lab" id="s0-trace-lab">
+          <h4><span lang="en">How the algorithm tells a noise anomaly from an EVT extreme</span><span lang="ru">Как алгоритм отличает аномалию шума от экстремума EVT</span></h4>
+          <p lang="en">The algorithm never sees a label “noise” or “event”. It knows one thing: how the tail of the background behaves, learned on the baseline.
+            For each value it asks whether that background could have produced it in a record this long. <b>If yes, the value is an anomaly of the noise</b>:
+            rare, but it belongs to the same law as everything else. <b>If no, it is an EVT extreme</b>: some other cause is the better explanation.
+            The table follows two values of the current record through every step.</p>
+          <p lang="ru">Алгоритм не видит метки «шум» или «событие». Он знает одно: как ведёт себя хвост фона, изученный на фоновом участке.
+            Про каждое значение он спрашивает, мог ли этот фон дать его в записи такой длины. <b>Если мог, значение — аномалия шума</b>: оно редкое, но
+            подчиняется тому же закону, что и всё остальное. <b>Если не мог, это экстремум EVT</b>: его лучше объясняет какая-то другая причина.
+            Таблица проводит два значения текущей записи через все шаги.</p>
+          <div class="table-wrap"><table id="s0-trace" class="data"></table></div>
+          <div id="s0-trace-text"></div>
+          <p class="hint"><span lang="en">B is set by “Burst amplitude A” in the side panel; turn on “Real event” to put the burst into the record. Then change “Length n”: A, the largest noise value, tends to grow, and so does the level q<sub>EVT</sub>, while the 3σ band stays where it was. With a fitted ξ̂ the scatter of ξ̂ can hide the growth of q<sub>EVT</sub>; tail shape “ξ = 0” shows it clearly.</span><span lang="ru">B задаётся ползунком «Амплитуда всплеска A» в боковой панели; включите «Реальное событие», чтобы всплеск попал в запись. Затем меняйте «Длина n»: A, наибольшее значение шума, обычно растёт, и уровень q<sub>EVT</sub> тоже, а полоса 3σ остаётся на месте. С подогнанной ξ̂ её разброс может скрыть рост q<sub>EVT</sub>; форма хвоста «ξ = 0» показывает его ясно.</span></p>
+          <div class="note-grid">
+            <div class="note"><b><span lang="en">Why 3σ alone is not enough</span><span lang="ru">Почему одного 3σ мало</span></b>
+              <span lang="en">3σ judges one sample: 1 in 370. A record has many samples, so some will cross it. EVT judges the largest of N samples, and that is the question a search through a whole record really asks.</span><span lang="ru">3σ судит об одном отсчёте: 1 из 370. В записи отсчётов много, поэтому некоторые его пересекут. EVT судит о наибольшем из N отсчётов, а именно это и спрашивают, просматривая всю запись.</span></div>
+            <div class="note serious"><b><span lang="en">It can be wrong in both directions</span><span lang="ru">Ошибки возможны в обе стороны</span></b>
+              <span lang="en">Noise passes q<sub>EVT</sub> in a share of about a of the records. With a fitted ξ̂ the real share is higher, because ξ̂ is itself uncertain; the button below measures it. And an event weaker than q<sub>EVT</sub> is filed as noise.</span><span lang="ru">Шум проходит q<sub>EVT</sub> примерно в доле a записей. С подогнанной ξ̂ реальная доля выше, потому что ξ̂ сама известна неточно; её измеряет кнопка ниже. А событие слабее q<sub>EVT</sub> будет отнесено к шуму.</span></div>
+            <div class="note good"><b><span lang="en">When the answer can be trusted</span><span lang="ru">Когда ответу можно верить</span></b>
+              <span lang="en">The baseline holds no event, it leaves enough excesses (dozens, not five), and the background does not change later. Dependent samples count as fewer than N.</span><span lang="ru">В фоне нет события, превышений в нём достаточно (десятки, а не пять), и фон потом не меняется. Зависимые отсчёты «весят» меньше, чем N независимых.</span></div>
+          </div>
+          <p class="hint"><span lang="en">A note on words: in textbooks the largest value of any record is called an extreme value, even if it is noise. On this page “EVT extreme” means more: a value too large for the background. It does not name the cause; section 3 then requires the exceedance to persist and looks for its source.</span><span lang="ru">О словах: в учебниках экстремальным называют наибольшее значение любой записи, даже если это шум. На этой странице «экстремум EVT» значит больше: значение, слишком большое для фона. Причину он не называет; раздел 3 дальше требует, чтобы превышение было устойчивым, и ищет его источник.</span></p>
+        </div>
         <div class="dec-lab" id="s0-dec">
           <h4><span lang="en">Decision explorer: put one value on trial</span><span lang="ru">Исследование решения: один кандидат под проверкой</span></h4>
           <p class="hint"><span lang="en">Choose a candidate |z| and a record length N. The explorer asks the step-5 question: if the record were pure background,
@@ -438,7 +491,7 @@
         <div class="ctl-head"><h3><span lang="en">Gaussian noise</span><span lang="ru">Гауссов шум</span></h3></div>
         <div class="ctl" data-k="intro.m" data-min="-5" data-max="5" data-step="0.1" data-en="Mean m" data-ru="Среднее m"></div>
         <div class="ctl" data-k="intro.sigma" data-min="0.1" data-max="3" data-step="0.1" data-en="Standard deviation σ" data-ru="Стандартное отклонение σ"></div>
-        <div class="ctl" data-k="intro.n" data-min="500" data-max="10000" data-step="100" data-en="Length n" data-ru="Длина n"></div>
+        <div class="ctl" data-k="intro.n" data-min="100" data-max="50000" data-step="100" data-en="Length n" data-ru="Длина n"></div>
         <div class="ctl" data-k="intro.seed" data-type="number" data-min="0" data-max="99999" data-step="1" data-en="Seed" data-ru="Seed"></div>
         <div class="ctl-head"><h3><span lang="en">Band</span><span lang="ru">Полоса</span></h3></div>
         <div class="ctl" data-k="intro.k" data-min="1.5" data-max="5" data-step="0.1" data-en="Band half-width k (in σ)" data-ru="Полуширина полосы k (в σ)"></div>

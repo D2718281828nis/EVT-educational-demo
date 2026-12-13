@@ -2,7 +2,7 @@ import * as C from "./core.js";
 import { LinePlot, BarPlot, Heatmap, RingGraph, fmt, color } from "./charts.js";
 import { DFA_DEFAULTS, minBaseline, detectDfa, refineOnset, energyCusumOnset, windowDfa, hurstBurst, shortPulse, runMethods,
   HURST_GRID, dfaVersusHurst, hurstSweepCell, fractionalGaussianNoise } from "./dfa_onset.js";
-import { noiseVsExtreme, repeatDecision, twoSidedTail, muR, gpdTail, normalSf, reciprocalHazard, penultimateShape, gaussianMeanExcess, gpdSurvival, normalPdf, bulkAnomalyExtreme } from "./evt_basics.js";
+import { noiseVsExtreme, repeatDecision, twoSidedTail, muR, gpdTail, normalSf, reciprocalHazard, penultimateShape, gaussianMeanExcess, gpdSurvival, normalPdf, bulkAnomalyExtreme, reachProbability, decisionTrace } from "./evt_basics.js";
 
 const $ = (id) => document.getElementById(id);
 const root = document.documentElement;
@@ -318,8 +318,8 @@ renderers.s0 = () => {
     tile(L(`Outside m ± ${fmt(k, 1)}σ`, `За m ± ${fmt(k, 1)}σ`), String(ex.length),
       L(`expected n·α = ${fmt(d.expectedOutside, 1)} ± ${fmt(d.sdOutside, 1)}`, `ожидается n·α = ${fmt(d.expectedOutside, 1)} ± ${fmt(d.sdOutside, 1)}`)),
     tile("α(k) = P(|Z| > k)", fmt(d.alpha, 4), L(`ARL₀ = 1/α = ${fmt(d.arl0Band, 0)} samples`, `ARL₀ = 1/α = ${fmt(d.arl0Band, 0)} отсчётов`)),
-    tile(L("GPD of the baseline", "GPD фона"), `ξ̂ = ${fmt(d.fit.shape, 3)}`,
-      L(`σ̂ = ${fmt(d.fit.scale, 3)}, u = ${fmt(d.u, 2)}, ${d.excessCount} excesses`, `σ̂ = ${fmt(d.fit.scale, 3)}, u = ${fmt(d.u, 2)}, превышений: ${d.excessCount}`)),
+    tile(L("GPD of the baseline", "GPD фона"), d.fitted ? `ξ̂ = ${fmt(d.fit.shape, 3)}` : "—",
+      !d.fitted ? L(`only ${d.excessCount} excesses: no fit; ξ = 0, σ̂ = 1 assumed`, `превышений всего ${d.excessCount}: подгонки нет; принято ξ = 0, σ̂ = 1`) : L(`σ̂ = ${fmt(d.fit.scale, 3)}, u = ${fmt(d.u, 2)}, ${d.excessCount} excesses`, `σ̂ = ${fmt(d.fit.scale, 3)}, u = ${fmt(d.u, 2)}, превышений: ${d.excessCount}`)),
     tile(L("EVT level q_EVT (in σ)", "Уровень EVT q_EVT (в σ)"), fmt(qx, 2),
       L(`p = (1 − a)^(1/N) = ${fmt(d.p, 6)}, N = ${d.N}`, `p = (1 − a)^(1/N) = ${fmt(d.p, 6)}, N = ${d.N}`)),
     tile(L("EVT extremes in the test part", "Экстремумы EVT в тесте"), String(extremes.filter((e) => !e.inBaseline).length),
@@ -394,11 +394,15 @@ renderers.s0 = () => {
     `mean overshoot ${fmt(meanOver, 2)}σ (Gaussian ≈ ${fmt(1 / k, 2)}σ)`,
     `среднее превышение ${fmt(meanOver, 2)}σ (гаусс ≈ ${fmt(1 / k, 2)}σ)`,
   );
+  // A long record with a narrow band has thousands of exceedances; list the largest ones.
+  const shown = ex.length > 300 ? ex.slice().sort((p, q) => q.z - p.z).slice(0, 300).sort((p, q) => p.t - q.t) : ex;
   table("s0-table",
     ["t", "x", "|z|", L("part", "часть"), L("Gaussian tail", "гаусс. хвост"), "P̂(z)", "N·P̂", "π", L("verdict", "вердикт")],
-    ex.map((e) => [String(e.t), fmt(e.x, 3), fmt(e.z, 2), e.inBaseline ? L("baseline", "фон") : L("test", "тест"),
+    shown.map((e) => [String(e.t), fmt(e.x, 3), fmt(e.z, 2), e.inBaseline ? L("baseline", "фон") : L("test", "тест"),
       fmt(e.tailNormal, 3), fmt(e.tailGpd, 3), fmt(e.expected, 2), fmt(e.pi, 3), { text: verdict(e), cls: e.extreme ? "best" : "" }]),
-    (r) => ex[r].extreme);
+    (r) => shown[r].extreme);
+  $("s0-table-note").textContent = ex.length > shown.length
+    ? L(`The ${shown.length} largest of ${ex.length} values are listed.`, `Показаны ${shown.length} наибольших из ${ex.length} значений.`) : "";
 
   // Tail on a log scale.
   const zTop = zmax + 0.5, G = 160, grid = Array.from({ length: G }, (_, i) => d.u + ((zTop - d.u) * i) / (G - 1));
@@ -425,9 +429,9 @@ renderers.s0 = () => {
   const trueQ = (() => { let lo = 0, hi = 12; for (let i = 0; i < 60; i++) { const mid = (lo + hi) / 2; if (twoSidedTail(mid) > 1 - d.p) lo = mid; else hi = mid; } return lo; })();
   $("s0-tail-text").textContent = L(
     `Below the red dashed line a value is rarer than a/N per sample: noise reaches it in the test part with probability < a. ` +
-      `With the exact Gaussian tail q_EVT would be ${fmt(trueQ, 2)}σ; the fitted GPD gives ${fmt(qx, 2)}σ${d.fit.shape < -0.02 ? " (ξ̂ < 0 bends the tail down too early)" : ""}.`,
+      `With the exact Gaussian tail q_EVT would be ${fmt(trueQ, 2)}σ; the fitted GPD gives ${fmt(qx, 2)}σ${!d.fitted ? " (nothing was fitted: too few excesses; raise n or lower q)" : d.fit.shape < -0.02 ? " (ξ̂ < 0 bends the tail down too early)" : ""}.`,
     `Ниже красной пунктирной линии значение реже, чем a/N на отсчёт: шум достигает его в тестовой части с вероятностью < a. ` +
-      `По точному гауссову хвосту q_EVT был бы ${fmt(trueQ, 2)}σ; подогнанная GPD даёт ${fmt(qx, 2)}σ${d.fit.shape < -0.02 ? " (ξ̂ < 0 слишком рано загибает хвост вниз)" : ""}.`,
+      `По точному гауссову хвосту q_EVT был бы ${fmt(trueQ, 2)}σ; подогнанная GPD даёт ${fmt(qx, 2)}σ${!d.fitted ? " (подгонки не было: слишком мало превышений; увеличьте n или уменьшите q)" : d.fit.shape < -0.02 ? " (ξ̂ < 0 слишком рано загибает хвост вниз)" : ""}.`,
   );
 
   // ARL₀ table of the kσ rule.
@@ -437,7 +441,9 @@ renderers.s0 = () => {
     (r) => Math.abs(ks[r] - k) < 1e-9);
 
   renderGpd(d);
+  renderGpdReading(d);
   renderMix();
+  renderDecisionTrace(d);
   renderDecision(d);
   $("s0-repeat-stat").textContent = s0Repeat
     ? L(
@@ -448,6 +454,75 @@ renderers.s0 = () => {
     )
     : L("Checks the level a: how often pure noise produces a false EVT extreme.", "Проверяет уровень a: как часто чистый шум даёт ложный экстремум EVT.");
 };
+/** A small probability as "1 in N", which is easier to compare than 10^-k. */
+const oneIn = (P) => (!(P > 0) ? L("never", "никогда") : P > 0.5 ? `${fmt(100 * P, 0)} %` : L(`1 in ${fmtN(1 / P)}`, `1 из ${fmtN(1 / P)}`));
+
+// How to read the GPD: the same excess, in units of σ̃, under different shapes; and how well ξ̂ is known.
+function renderGpdReading(d) {
+  const steps = [1, 2, 3, 5, 10], { shape, scale } = d.fit, m = d.excessCount;
+  const rows = [
+    { name: "ξ = −0.2", xi: -0.2 }, { name: "ξ = 0", xi: 0 }, { name: "ξ = 0.3", xi: 0.3 },
+    { name: L(`your ξ = ${fmt(state.gpd.xi, 2)}`, `ваша ξ = ${fmt(state.gpd.xi, 2)}`), xi: state.gpd.xi },
+    ...(d.fitted && shape > -0.5 ? [{ name: L(`this record, ξ̂ = ${fmt(shape, 3)}`, `эта запись, ξ̂ = ${fmt(shape, 3)}`), xi: shape, own: true }] : []),
+  ];
+  table("s0-gpd-read",
+    [L("shape", "форма"), ...steps.map((s) => `y = ${s}σ̃`), L("mean excess", "среднее превышение"), L("endpoint", "конечная точка")],
+    rows.map(({ name, xi }) => [name, ...steps.map((s) => oneIn(gpdSurvival(s, xi, 1))), `${fmt(1 / (1 - xi), 2)}σ̃`, xi < -1e-9 ? `${fmt(-1 / xi, 1)}σ̃` : "∞"]),
+    (r) => !!rows[r].own);
+  const se = (1 + shape) / Math.sqrt(Math.max(1, m));
+  // The usual standard error of the MLE holds only for ξ > −1/2.
+  const regular = d.fitted && shape > -0.5;
+  $("s0-gpd-read-text").textContent = !d.fitted
+    ? L(`This record: n = ${d.n} leaves a baseline of ${d.B} samples and only ${m} excesses over u = ${fmt(d.u, 2)}. Two parameters cannot be estimated from that, so nothing is fitted. Raise n.`,
+      `Эта запись: при n = ${d.n} в фоне ${d.B} отсчётов и всего ${m} превышений над u = ${fmt(d.u, 2)}. Два параметра по ним не оценить, поэтому подгонки нет. Увеличьте n.`)
+    : L(`This record: n = ${d.n}, baseline B = ${d.B}, m = ${m} excesses over u = ${fmt(d.u, 2)}; ξ = ${fmt(shape, 3)}, σ̂ = ${fmt(scale, 3)}. ` +
+        (state.intro.tail === "gumbel" ? `The shape is fixed at 0, so only σ̂ (the mean excess) is estimated. `
+          : regular ? `The standard error of ξ̂ is about (1 + ξ̂)/√m = ${fmt(se, 3)}. ` : `A fit with ξ̂ ≤ −0.5 from so few points is not reliable: the likelihood puts the endpoint near the largest excess. `) +
+        `Move “Length n”: about ${fmt(100 * (1 - state.intro.q), 0)} % of the baseline feeds the fit, so 100 times more data makes ξ̂ about 10 times more precise.`,
+      `Эта запись: n = ${d.n}, фон B = ${d.B}, m = ${m} превышений над u = ${fmt(d.u, 2)}; ξ = ${fmt(shape, 3)}, σ̂ = ${fmt(scale, 3)}. ` +
+        (state.intro.tail === "gumbel" ? `Форма зафиксирована на 0, оценивается только σ̂ (среднее превышение). `
+          : regular ? `Стандартная ошибка ξ̂ — около (1 + ξ̂)/√m = ${fmt(se, 3)}. ` : `Подгонка с ξ̂ ≤ −0.5 по такому числу точек ненадёжна: правдоподобие ставит конечную точку рядом с наибольшим превышением. `) +
+        `Подвигайте «Длина n»: в подгонку идёт около ${fmt(100 * (1 - state.intro.q), 0)} % фона, поэтому в 100 раз больше данных даёт примерно в 10 раз более точную ξ̂.`);
+}
+
+// The decision written out for two values: A, the largest noise value of the test part; B, the burst (or one of its size).
+function renderDecisionTrace(d) {
+  const o = state.intro, { a, k } = o;
+  let zA = 0, tA = null, zB = 0, tB = null;
+  for (let t = d.B; t < d.n; t++) {
+    if (d.burst[t] > 0) { if (d.z[t] > zB) { zB = d.z[t]; tB = t; } } else if (d.z[t] > zA) { zA = d.z[t]; tA = t; }
+  }
+  if (tB === null) zB = o.amp;
+  const A = decisionTrace(d, zA, o), B = decisionTrace(d, zB, o);
+  const name = (v) => ({ extreme: L("EVT extreme", "экстремум EVT"), anomaly: L("noise anomaly", "аномалия шума"), bulk: L("inside the band", "внутри полосы") })[v];
+  const row = (step, ask, f) => [step, { text: ask, cls: "ask" }, f(A), f(B)];
+  const verdictCell = (r) => ({ text: name(r.verdict), cls: "best" });
+  table("s0-trace", [L("step", "шаг"), L("question it answers", "на какой вопрос отвечает"),
+    L(`A: largest noise value, t = ${tA}`, `A: наибольшее значение шума, t = ${tA}`),
+    tB === null ? L(`B: hypothetical value of ${fmt(zB, 1)}σ`, `B: гипотетическое значение ${fmt(zB, 1)}σ`) : L(`B: peak of the burst, t = ${tB}`, `B: пик всплеска, t = ${tB}`)], [
+    row("z = |x − m|/σ", L("How far from the mean, in σ?", "Как далеко от среднего, в σ?"), (r) => fmt(r.z, 2)),
+    row(`z > k = ${fmt(k, 1)}`, L("Outside the band? This makes it an anomaly, nothing more.", "За полосой? Это делает его аномалией, и только."), (r) => (r.z > k ? L("yes", "да") : L("no", "нет"))),
+    row(`y = z − u, u = ${fmt(d.u, 2)}`, L("How far past the tail threshold?", "Как далеко за порогом хвоста?"), (r) => (r.y === null ? L("not in the tail", "не в хвосте") : fmt(r.y, 2))),
+    row("S(y) = (1 + ξ̂y/σ̂)^(−1/ξ̂)", L("Of background values that pass u, what share goes this far?", "Какая доля значений фона, прошедших u, заходит так далеко?"), (r) => (r.beyond === null ? "—" : fmt(r.beyond, 4))),
+    row("P̂ = (1 − q)·S(y)", L("How often does one background sample reach z?", "Как часто один отсчёт фона достигает z?"), (r) => oneIn(r.tail)),
+    row(`N·P̂, N = ${d.N}`, L("How many such values should the test part contain?", "Сколько таких значений ожидается в тестовой части?"), (r) => fmt(r.expected, 3)),
+    row("π = 1 − (1 − P̂)^N", L("How likely is at least one, from background alone?", "Насколько вероятно хотя бы одно от одного фона?"), (r) => fmt(r.pi, 3)),
+    row(L(`π against a = ${fmt(a, 2)}`, `π против a = ${fmt(a, 2)}`), L("Can the background explain it?", "Может ли фон его объяснить?"), verdictCell),
+    row(L("check: π, exact Gaussian", "проверка: π, точный гаусс"), L("Known only here, because we made the noise ourselves.", "Известно только здесь: шум мы создали сами."), (r) => fmt(r.piNormal, 3)),
+  ], (r) => r === 7);
+
+  const why = (r, en, ru) => (r.verdict === "extreme"
+    ? L(`${en}: ${fmt(r.z, 2)}σ is above q_EVT = ${fmt(d.qEvt, 2)}σ. ${r.pi > 0 ? `Background alone would reach it in a test part of ${d.N} samples with probability ${fmt(r.pi, 3)}, less than a = ${fmt(a, 2)}` : `The fitted background tail ends before it (π = 0 < a = ${fmt(a, 2)})`}, so it is called an extreme.`,
+      `${ru}: ${fmt(r.z, 2)}σ выше q_EVT = ${fmt(d.qEvt, 2)}σ. ${r.pi > 0 ? `Один фон достиг бы его в тестовой части из ${d.N} отсчётов с вероятностью ${fmt(r.pi, 3)}, меньше a = ${fmt(a, 2)}` : `Подогнанный хвост фона кончается раньше (π = 0 < a = ${fmt(a, 2)})`}, поэтому оно названо экстремумом.`)
+    : L(`${en}: ${fmt(r.z, 2)}σ is ${r.verdict === "anomaly" ? `outside ±${fmt(k, 1)}σ but` : `inside ±${fmt(k, 1)}σ and`} below q_EVT = ${fmt(d.qEvt, 2)}σ. Background alone reaches it with probability ${fmt(r.pi, 2)}, not less than a = ${fmt(a, 2)}, so no event is needed to explain it.`,
+      `${ru}: ${fmt(r.z, 2)}σ ${r.verdict === "anomaly" ? `за ±${fmt(k, 1)}σ, но` : `внутри ±${fmt(k, 1)}σ и`} ниже q_EVT = ${fmt(d.qEvt, 2)}σ. Один фон достигает его с вероятностью ${fmt(r.pi, 2)}, не меньше a = ${fmt(a, 2)}, поэтому для объяснения событие не нужно.`));
+  const notes = [why(A, "A", "A"), why(B, "B", "B")];
+  if (A.verdict === "extreme") notes.push(L("A is pure noise, so this is a false extreme: the fitted tail is too short here.", "A — чистый шум, то есть это ложный экстремум: подогнанный хвост здесь слишком короткий."));
+  if (tB !== null && B.verdict !== "extreme") notes.push(L("B is a real event, so this is a miss: the burst is no larger than what noise can make.", "B — реальное событие, то есть это пропуск: всплеск не больше того, что может дать шум."));
+  if (B.beyond === 0 || A.beyond === 0) notes.push(L("“Never” comes from ξ̂ < 0: the fitted tail ends before this value. It is a property of the fit, not proof that noise cannot get there.", "«Никогда» следует из ξ̂ < 0: подогнанный хвост кончается раньше этого значения. Это свойство подгонки, а не доказательство, что шум туда не доходит."));
+  if (!d.fitted) notes.push(L(`Only ${d.excessCount} excesses: nothing was fitted, ξ = 0 and σ̂ = 1 are assumed, so treat both verdicts with caution.`, `Превышений всего ${d.excessCount}: подгонки не было, приняты ξ = 0 и σ̂ = 1, поэтому к обоим вердиктам относитесь осторожно.`));
+  $("s0-trace-text").replaceChildren(...notes.map((t) => el("p", "hint", t)));
+}
 // Decision explorer: one candidate |z| against the largest value of N background samples.
 const DEC_MODELS = ["gauss", "fit", "gumbel", "heavy"];
 const DEC_COLOR = { gauss: "--ink", fit: "--series-1", gumbel: "--series-3", heavy: "--series-7" };
@@ -459,8 +534,7 @@ function decTail(model, d, q, xi) {
   if (model === "heavy") { const t2 = twoSidedTail(2), s2 = reciprocalHazard(2); return (z) => (z < 2 ? twoSidedTail(z) : t2 * gpdSurvival(z - 2, xi, s2)); }
   return twoSidedTail;
 }
-/** π = 1 − (1 − P)^N, stable for tiny P. */
-const decPi = (P, N) => (P >= 1 ? 1 : -Math.expm1(N * Math.log1p(-P)));
+const decPi = reachProbability;
 /** z*(N): P(z*) = 1 − (1 − a)^(1/N). */
 function decLevel(tail, N, a) {
   const target = -Math.expm1(Math.log1p(-a) / N);
@@ -646,7 +720,7 @@ function renderMix() {
   for (let t = 0; t < n; t++) if (cls[t]) tail.push({ az: Math.abs(z[t]), c: cls[t] });
   tail.sort((p, q) => q.az - p.az);
   const nExt = d.counts[2];
-  const sx0 = k - 0.2, sx1 = Math.max(zStar + 1, tail[0]?.az ?? 0) * 1.03;
+  const sx0 = Math.min(k, zStar) - 0.2, sx1 = Math.max(zStar + 1, tail[0]?.az ?? 0) * 1.03;
   const S = 200, sx = Array.from({ length: S }, (_, i) => sx0 + ((sx1 - sx0) * i) / (S - 1));
   const gaussSurv = sx.map((v) => twoSidedTail(v));
   const gpdSurvLine = sx.map((v) => (fit && v >= zStar ? (nExt / n) * gpdSurvival(v - zStar, fit.shape, fit.scale) : NaN));
@@ -859,7 +933,7 @@ function renderGpd(d) {
   $("s0-gpd-tiles").replaceChildren(
     tile(L("Matched scale σ̃(u) = a(u)", "Согласованный масштаб σ̃(u) = a(u)"), fmt(a, 3), L(`≈ 1/u = ${fmt(1 / u, 3)}`, `≈ 1/u = ${fmt(1 / u, 3)}`)),
     tile(L("Penultimate shape ξ_u", "Предпредельная форма ξ_u"), fmt(xiU, 3), L(`≈ −1/u² = ${fmt(-1 / (u * u), 3)}`, `≈ −1/u² = ${fmt(-1 / (u * u), 3)}`)),
-    tile(L("Fitted ξ̂ in the record above", "Подогнанная ξ̂ в записи выше"), fmt(d.fit.shape, 3),
+    tile(L("Fitted ξ̂ in the record above", "Подогнанная ξ̂ в записи выше"), d.fitted ? fmt(d.fit.shape, 3) : "—",
       L(`u = ${fmt(d.u, 2)}σ there, ξ_u(${fmt(d.u, 2)}) = ${fmt(penultimateShape(d.u), 3)}`, `там u = ${fmt(d.u, 2)}σ, ξ_u(${fmt(d.u, 2)}) = ${fmt(penultimateShape(d.u), 3)}`)),
     tile(L("1-in-10⁶ excess over u", "Превышение 1 на 10⁶ над u"), `${fmt(yG, 2)}σ`,
       L(`Gaussian; ξ = 0: ${fmt(y0, 2)}σ, your ξ: ${fmt(yMine, 2)}σ`, `гаусс; ξ = 0: ${fmt(y0, 2)}σ, ваша ξ: ${fmt(yMine, 2)}σ`)),
