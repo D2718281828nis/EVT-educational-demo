@@ -34,6 +34,7 @@
     <a href="#s7"><b>7</b><span lang="en">Graphs</span><span lang="ru">Графы</span></a>
     <a href="#s8"><b>8</b><span lang="en">Temporal</span><span lang="ru">Временной</span></a>
     <a href="#s9"><b>9</b><span lang="en">DFA onset</span><span lang="ru">DFA-начало</span></a>
+    <a href="#history"><b>H</b><span lang="en">History</span><span lang="ru">История</span></a>
   </div>
   <div class="nav-tools">
     <a class="explorer-link" href="kuramoto/"><span lang="en">Kuramoto Explorer</span><span lang="ru">Kuramoto Explorer</span> ↗</a>
@@ -1474,6 +1475,128 @@
   </div>
 </section>
 
+<!-- ============================================================== H HISTORY OF EVT -->
+<section class="sec" id="history" data-url="data/evt_history.json">
+  <header class="sec-head">
+    <span class="num">H</span>
+    <div>
+      <h2><span lang="en">History: how the science of extremes developed</span><span lang="ru">История: как развивалась наука об экстремумах</span></h2>
+      <p lang="en">A timeline of 138 works from the literature review of the dissertation (track 2.3.5): the same prepared graph as section
+        <a href="https://d2718281828nis.github.io/Educational-Live-Demo/#literature">“L Research problem and literature graph”</a> of Educational-Live-Demo,
+        cut to the works that tell how extreme values came to be detected, explained and traced to a source. The horizontal axis is the year;
+        each band is one research stream; dashed orange arrows show confirmed internal citations, where <b>A cites B</b>. Six streams meet in this guide:
+        tail statistics give the threshold (sections 0 and 3), outlier detection gives the anomaly score, seizure research gives the hardest real case,
+        source localization asks “where” (sections 5–8), critical transitions ask “how early”, and DFA gives the scaling view of section 9.</p>
+      <p lang="ru">Временная шкала из 138 работ литературного обзора диссертации (трек 2.3.5): тот же подготовленный граф, что в разделе
+        <a href="https://d2718281828nis.github.io/Educational-Live-Demo/#literature">«L Научная проблема и граф литературы»</a> Educational-Live-Demo,
+        оставлены работы, которые показывают, как экстремальные значения научились обнаруживать, объяснять и связывать с источником. По горизонтали — год,
+        каждая полоса — одно направление исследований; оранжевые пунктирные стрелки — подтверждённые внутренние цитирования, где <b>A cites B</b>.
+        В этом гиде сходятся шесть направлений: статистика хвостов даёт порог (разделы 0 и 3), поиск выбросов — оценку аномальности, исследования приступов —
+        самый трудный реальный случай, локализация источника отвечает на вопрос «где» (разделы 5–8), критические переходы — «насколько рано», а DFA даёт
+        масштабный взгляд раздела 9.</p>
+    </div>
+  </header>
+
+  <div class="card hx-controls" aria-label="Timeline controls">
+    <div class="hx-ctl">
+      <span class="hx-label"><span lang="en">Year axis</span><span lang="ru">Ось лет</span></span>
+      <div class="seg" id="hx-scale" role="group" aria-label="Year axis / Ось лет">
+        <button type="button" data-v="linear" aria-pressed="true"><span lang="en">Calendar</span><span lang="ru">Календарная</span></button>
+        <button type="button" data-v="rank" aria-pressed="false"><span lang="en">Compressed</span><span lang="ru">Сжатая</span></button>
+      </div>
+    </div>
+    <label class="hx-ctl hx-search"><span class="hx-label"><span lang="en">Title, authors, DOI or year</span><span lang="ru">Название, авторы, DOI или год</span></span>
+      <input type="search" id="hx-search" autocomplete="off" placeholder="Pickands, POT, 1998…"></label>
+    <label class="hx-ctl"><span class="hx-label"><span lang="en">Year from</span><span lang="ru">Год от</span></span><input type="number" id="hx-year-min" inputmode="numeric"></label>
+    <label class="hx-ctl"><span class="hx-label"><span lang="en">Year to</span><span lang="ru">Год до</span></span><input type="number" id="hx-year-max" inputmode="numeric"></label>
+    <label class="hx-ctl"><span class="hx-label"><span lang="en">Citation direction</span><span lang="ru">Направление связей</span></span>
+      <select id="hx-direction">
+        <option value="chain" data-en="Full chain" data-ru="Полная цепочка">Full chain</option>
+        <option value="all" data-en="Direct, both ways" data-ru="Прямые, в обе стороны">Direct, both ways</option>
+        <option value="outgoing" data-en="Works it cites" data-ru="Что она цитирует">Works it cites</option>
+        <option value="incoming" data-en="Works citing it" data-ru="Кто её цитирует">Works citing it</option>
+      </select></label>
+    <div class="hx-checks">
+      <label class="hx-check"><input type="checkbox" id="hx-cites" checked> <span lang="en">Citation arrows</span><span lang="ru">Стрелки цитирований</span></label>
+      <label class="hx-check"><input type="checkbox" id="hx-hide" checked> <span lang="en">Hide unrelated works when one is selected</span><span lang="ru">Скрывать несвязанные работы при выборе</span></label>
+      <label class="hx-check"><input type="checkbox" id="hx-key"> <span lang="en">Milestones only</span><span lang="ru">Только вехи</span></label>
+      <label class="hx-check"><input type="checkbox" id="hx-background" checked> <span lang="en">Classical background (not in the corpus)</span><span lang="ru">Классический фон (не из корпуса)</span></label>
+    </div>
+    <div class="hx-ctl hx-streams">
+      <span class="hx-label"><span lang="en">Research streams (click to show or hide)</span><span lang="ru">Направления (нажмите, чтобы показать или скрыть)</span></span>
+      <div class="hx-lanes" id="hx-lanes"></div>
+    </div>
+    <div class="hx-ctl hx-play">
+      <span class="hx-label"><span lang="en">History up to year</span><span lang="ru">История до года</span>: <b id="hx-upto-value">—</b></span>
+      <div class="hx-play-row">
+        <button type="button" class="btn small" id="hx-play" aria-label="Play the history">▶</button>
+        <input type="range" id="hx-upto" min="1950" max="2026" step="1" value="2026" aria-label="History up to year / История до года">
+      </div>
+    </div>
+  </div>
+
+  <div class="hx-toolbar">
+    <div class="hx-buttons" aria-label="Timeline view controls">
+      <button type="button" class="btn small" id="hx-zoom-out" aria-label="Zoom out">−</button>
+      <button type="button" class="btn small" id="hx-zoom-in" aria-label="Zoom in">+</button>
+      <button type="button" class="btn small" id="hx-fit"><span lang="en">Fit to view</span><span lang="ru">Вписать</span></button>
+      <button type="button" class="btn small" id="hx-reset"><span lang="en">Reset</span><span lang="ru">Сброс</span></button>
+    </div>
+    <div class="hx-counters" aria-live="polite">
+      <span><b id="hx-node-count">—</b> <span lang="en">works shown / total</span><span lang="ru">работ показано / всего</span></span>
+      <span><b id="hx-citation-count">—</b> <span lang="en">internal citations shown / total</span><span lang="ru">внутренних цитирований показано / всего</span></span>
+    </div>
+  </div>
+
+  <div class="hx-workspace">
+    <div class="hx-main">
+      <div class="hx-canvas-box" id="hx-canvas-box">
+        <canvas id="hx-canvas" tabindex="0" role="application" aria-label="History of EVT timeline / Временная шкала истории EVT" aria-describedby="hx-keyboard-help hx-summary"></canvas>
+        <div class="tooltip hx-tooltip" id="hx-tooltip" hidden></div>
+        <div class="hx-loading" id="hx-loading" role="status"><span lang="en">Loading the timeline…</span><span lang="ru">Загрузка шкалы…</span></div>
+      </div>
+      <div class="hx-keyboard">
+        <label for="hx-node-select"><span lang="en">Go to a work</span><span lang="ru">Перейти к работе</span></label>
+        <select id="hx-node-select"><option value="">—</option></select>
+        <p id="hx-keyboard-help" class="hint"><span lang="en">Drag to pan; pinch, or hold Ctrl/⌘ and scroll, to zoom. On the timeline: ← → step through works in time order, ↑ ↓ move to the nearest work in the stream above or below, +/− zoom, 0 fits, Escape clears the selection. ▶ replays the history year by year.</span><span lang="ru">Перетаскивание сдвигает шкалу; щипок или Ctrl/⌘ + прокрутка меняют масштаб. На шкале: ← → — по работам в порядке времени, ↑ ↓ — к ближайшей работе соседнего направления, +/− — масштаб, 0 — вписать, Escape снимает выбор. ▶ проигрывает историю по годам.</span></p>
+      </div>
+      <div class="legend hx-legend" aria-label="Legend">
+        <span class="key"><i class="hx-key-dot"></i><span lang="en">work; size = 3 + 1.65√N, N = citations from later works in this timeline</span><span lang="ru">работа; размер = 3 + 1.65√N, N — цитирования из более поздних работ шкалы</span></span>
+        <span class="key"><i class="hx-key-ring"></i><span lang="en">milestone, with a note on what it added</span><span lang="ru">веха, с пояснением вклада</span></span>
+        <span class="key"><i class="hx-line citation"></i>A cites B →</span>
+        <span class="key"><i class="hx-line background"></i><span lang="en">classical result the corpus does not cite</span><span lang="ru">классический результат, не цитируемый в корпусе</span></span>
+        <span class="key"><i class="hx-key-era"></i><span lang="en">period</span><span lang="ru">период</span></span>
+      </div>
+      <p class="hx-summary" id="hx-summary" aria-live="polite"></p>
+      <details class="hx-table" id="hx-table">
+        <summary><span lang="en">Table view of the works shown</span><span lang="ru">Таблица показанных работ</span></summary>
+        <div class="hx-table-wrap">
+          <table>
+            <thead><tr><th><span lang="en">Year</span><span lang="ru">Год</span></th><th><span lang="en">Stream</span><span lang="ru">Направление</span></th>
+              <th><span lang="en">Work</span><span lang="ru">Работа</span></th><th><span lang="en">First author</span><span lang="ru">Первый автор</span></th>
+              <th class="num"><span lang="en">Cites</span><span lang="ru">Цитирует</span></th><th class="num"><span lang="en">Cited by</span><span lang="ru">Цитируют</span></th></tr></thead>
+            <tbody id="hx-table-body"></tbody>
+          </table>
+        </div>
+      </details>
+      <p class="hint"><span lang="en"><b>How the timeline is built.</b> <code>scripts/build_evt_history.py</code> reads the literature graph and keeps 138 of its 375 sources.
+        Each kept work goes into one stream. A citation arrow is drawn only when OpenAlex, Crossref or PubMed confirm it and both works are in the timeline.
+        The classical limit theorems (Fisher–Tippett 1928, Gnedenko 1943) and Gumbel's 1958 book are not cited in the corpus and are drawn only as dashed markers.
+        Citation edges show what a work cites, not who had an idea first. The compressed axis gives every year that has a work the same width, so the dense 1990–2025 period spreads out; distances along it are not proportional to time.</span>
+        <span lang="ru"><b>Как построена шкала.</b> <code>scripts/build_evt_history.py</code> читает граф литературы и оставляет 138 из 375 источников.
+        Каждая работа попадает в одно направление. Стрелка цитирования рисуется, только если её подтверждают OpenAlex, Crossref или PubMed и обе работы есть на шкале.
+        Классические предельные теоремы (Фишер–Типпет 1928, Гнеденко 1943) и книга Гумбеля 1958 года в корпусе не цитируются и показаны только пунктирными метками.
+        Стрелки показывают, кого работа цитирует, а не кто первым пришёл к идее. Сжатая ось даёт каждому году с работами одинаковую ширину, чтобы плотный период 1990–2025 раздвинулся; расстояния по ней не пропорциональны времени.</span></p>
+    </div>
+
+    <aside class="card hx-details" aria-labelledby="hx-details-title">
+      <h3 id="hx-details-title"><span lang="en">Work details</span><span lang="ru">Карточка работы</span></h3>
+      <div id="hx-details-body"></div>
+    </aside>
+  </div>
+</section>
+
+
 </main>
 
 <footer class="foot">
@@ -1494,5 +1617,6 @@
 </footer>
 
 <script type="module" src="js/app.js"></script>
+<script type="module" src="js/evt_history.js"></script>
 </body>
 </html>

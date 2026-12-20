@@ -55,7 +55,12 @@ from an EVT extreme. The record length n goes from 100 to 50000. Section 9
 ([site/js/dfa_onset.js](site/js/dfa_onset.js)) ports `graph_evt_agent.onset` of Graph-EVT-agent v0.2.0 (commit `3f62dff`):
 rolling DFA as a second 1-D detector and the onset search behind the alarm; `node tests/dfa_onset_port_check.mjs`
 compares it with the Python release (fixture made by `tests/make_dfa_onset_reference.py`). Its Hurst view
-measures how the burst's H changes detection and onset error (sweep over H, map of M × H). The Explorer
+measures how the burst's H changes detection and onset error (sweep over H, map of M × H). Section H
+([site/js/evt_history.js](site/js/evt_history.js)) is an interactive timeline of how the science of extremes developed:
+138 works from the dissertation literature review (track 2.3.5) in six research streams, with confirmed "A cites B" edges.
+It uses the same prepared graph as section "L Research problem and literature graph" of
+[Educational-Live-Demo](https://d2718281828nis.github.io/Educational-Live-Demo/). `python scripts/build_evt_history.py ../Educational-Live-Demo/data`
+rebuilds [site/data/evt_history.json](site/data/evt_history.json) from that graph; the script holds the stream assignment and the milestone notes. The Explorer
 ([site/kuramoto/](site/kuramoto/)) runs the repository's own `data_generator.py` via Pyodide.
 [.github/workflows/pages.yml](.github/workflows/pages.yml) deploys both
 (Settings → Pages → Source: **GitHub Actions**). Local preview from the repository root:
