@@ -505,3 +505,64 @@ q.guard { display: block; margin: 6px 0 2px; padding: 6px 10px; border-left: 3px
   .hx-canvas-box { height: 420px; min-height: 0; }
   .hx-keyboard { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* ------------------------------------------------- I · industry examples */
+#industry .in-note { font-size: 13px; color: var(--ink-2); background: var(--surface-2); border-left: 3px solid var(--warning); padding: 6px 10px; border-radius: 6px; max-width: 980px; }
+#industry .in-tabs-row { margin: 0 0 14px; }
+#industry .in-tabs { border-radius: 14px; gap: 2px; }
+#industry .in-tabs button { padding: 6px 12px; }
+#industry .in-top { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 14px; }
+#industry .in-top > .card { margin: 0; }
+#industry .in-graph-box { position: relative; }
+#industry #in-graph { display: block; width: 100%; height: 300px; border-radius: 8px; }
+#industry #in-graph:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+#industry .in-graph-tip { position: absolute; pointer-events: none; z-index: 5; max-width: 300px; }
+#industry .in-graph-tip .tip-row { white-space: normal; }
+/* Data pipeline strip: boxes with arrows. */
+#industry .in-path { list-style: none; padding: 0; margin: 4px 0 10px; display: flex; flex-wrap: wrap; gap: 6px 18px; }
+#industry .in-path li { position: relative; padding: 5px 9px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-2); font-size: 12.5px; color: var(--ink-2); }
+#industry .in-path li:not(:last-child)::after { content: "→"; position: absolute; right: -14px; top: 50%; transform: translateY(-50%); color: var(--muted); }
+#industry .in-path a { color: var(--series-1); }
+#industry table.in-channels td:last-child { text-align: center; color: var(--series-1); }
+#industry tr.hl td { background: var(--surface-2); font-weight: 600; }
+#industry .in-picks { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: center; margin: 2px 0 6px; font-size: 13px; }
+#industry .in-pick { display: inline-flex; align-items: center; gap: 5px; cursor: pointer; }
+#industry .in-pick .swatch.line { width: 14px; height: 3px; display: inline-block; border-radius: 2px; }
+#industry .in-sub { font-size: 13px; color: var(--ink-2); margin: 12px 0 4px; font-weight: 600; }
+#industry .in-two { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+#industry .in-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+#industry .in-tiles .badge { display: inline-block; margin-top: 4px; white-space: normal; }
+#industry .in-text { font-size: 14px; color: var(--ink-2); max-width: 900px; margin-top: 10px; }
+#industry .in-rule { font-size: 13px; background: var(--surface-2); border-radius: 8px; padding: 8px 10px; }
+#industry .in-audit-run { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 8px 0; }
+#industry .in-audit-run progress { width: 120px; accent-color: var(--series-1); }
+#industry .in-ci { width: 100%; max-width: 360px; height: auto; display: block; margin: 6px 0; }
+#industry table.in-channels { font-size: 12px; }
+#industry table.in-channels th, #industry table.in-channels td { white-space: normal; padding: 4px 6px; }
+#industry .in-leak { border-top: 1px solid var(--border); margin-top: 14px; padding-top: 6px; }
+#industry .in-leak-svg { width: 100%; max-width: 560px; height: auto; display: block; margin: 6px 0; }
+#industry .in-svg-label { font-size: 12px; fill: var(--ink-2); font-weight: 600; }
+#industry .in-svg-small { font-size: 10px; fill: var(--muted); }
+#industry .in-svg-verdict { font-size: 12px; font-weight: 600; }
+#industry .in-report { background: var(--surface-2); border-radius: 10px; padding: 10px 14px; font-size: 14px; line-height: 1.55; }
+#industry .in-num { font-variant-numeric: tabular-nums; font-weight: 650; border-bottom: 1px dotted var(--muted); }
+#industry .in-ok { color: var(--good-ink); font-weight: 700; text-align: center; }
+#industry .in-bad { color: var(--critical); font-weight: 700; text-align: center; }
+#industry .in-closing { font-size: 14px; color: var(--ink-2); margin: 6px 0 18px; max-width: 900px; font-style: italic; }
+/* Controls: same look as .ctl, own class so app.js does not bind them. */
+#industry .in-ctl label { display: flex; flex-direction: column; gap: 2px; font-size: 13px; color: var(--ink-2); }
+#industry .in-ctl .ctl-top { display: flex; justify-content: space-between; gap: 8px; }
+#industry .in-ctl output { color: var(--ink); font-variant-numeric: tabular-nums; font-weight: 600; }
+#industry .in-ctl input[type="range"] { width: 100%; accent-color: var(--series-1); margin: 2px 0; }
+#industry .in-ctl input[type="number"], #industry .in-ctl select {
+  width: 100%; padding: 5px 8px; border-radius: 8px; border: 1px solid var(--border);
+  background: var(--page); color: var(--ink); font: inherit; font-size: 13px;
+}
+#industry .in-ctl .hint { margin: 2px 0 0; font-size: 12px; }
+@media (max-width: 1000px) {
+  #industry .in-top, #industry .in-two { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 560px) {
+  #industry .in-tiles { grid-template-columns: minmax(0, 1fr); }
+  #industry .in-tabs button { padding: 5px 9px; font-size: 12.5px; }
+}

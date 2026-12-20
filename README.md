@@ -60,7 +60,22 @@ measures how the burst's H changes detection and onset error (sweep over H, map 
 138 works from the dissertation literature review (track 2.3.5) in six research streams, with confirmed "A cites B" edges.
 It uses the same prepared graph as section "L Research problem and literature graph" of
 [Educational-Live-Demo](https://d2718281828nis.github.io/Educational-Live-Demo/). `python scripts/build_evt_history.py ../Educational-Live-Demo/data`
-rebuilds [site/data/evt_history.json](site/data/evt_history.json) from that graph; the script holds the stream assignment and the milestone notes. The Explorer
+rebuilds [site/data/evt_history.json](site/data/evt_history.json) from that graph; the script holds the stream assignment and the milestone notes.
+
+Раздел I «Отраслевые примеры» ([site/js/industry.js](site/js/industry.js), сценарии в
+[site/data/industry_examples.json](site/data/industry_examples.json)) применяет один и тот же конвейер к семи условным
+системам: энергосеть, реанимация, мост, ЦОД, нефтепровод, насосная станция, межбанковские платежи. Для каждой показаны граф,
+каналы и путь данных, П1 «когда» (POT/GPD-тревога и проверяемый ARL₀ = μ<sub>r</sub>(1 − p) против числа ложных тревог на
+записи без события), П2 «где» (ранжирование источника с рёбрами и без, аудит с интервалами Уилсона, ловушка утечки) и П3 (отчёт,
+числа которого сверяются с конвейером). Все системы синтетические: размеры, частоты и числа выбраны для объяснения метода.
+`node tests/industry_check.mjs` проверяет сценарии и их параметры по умолчанию. / Section I "Industry examples" applies the same
+pipeline to seven illustrative systems (power grid, ICU, bridge, data centre, oil pipeline, pumping station, interbank
+payments): the system graph, channels and data path, P1 "when" (POT/GPD alarm and a checkable ARL₀ = μ<sub>r</sub>(1 − p) against
+false alarms on an event-free record), P2 "where" (source ranking with and without edges, an audit with Wilson intervals, the
+leakage trap) and P3 (a report whose numbers are checked against the pipeline). All systems are synthetic illustrations;
+`node tests/industry_check.mjs` checks the scenarios and their defaults.
+
+The Explorer
 ([site/kuramoto/](site/kuramoto/)) runs the repository's own `data_generator.py` via Pyodide.
 [.github/workflows/pages.yml](.github/workflows/pages.yml) deploys both
 (Settings → Pages → Source: **GitHub Actions**). Local preview from the repository root:

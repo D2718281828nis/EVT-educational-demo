@@ -1,0 +1,2452 @@
+{
+ "schema_version": 1,
+ "note": "Illustrative scenarios for section I of the guide. All values are made up to explain the method; they are not measurements and not results of the dissertation.",
+ "scenarios": [
+  {
+   "id": "grid",
+   "name": {
+    "en": "Power grid",
+    "ru": "Энергосеть"
+   },
+   "stepSeconds": 60,
+   "n": 2880,
+   "feature": {
+    "name": {
+     "en": "load ratio P/P_nom",
+     "ru": "коэффициент загрузки P/P_ном"
+    },
+    "unit": "–"
+   },
+   "signal": {
+    "level": 0.62,
+    "scale": 0.03,
+    "cycleAmp": 1.0,
+    "cyclePeriod": 1440,
+    "memory": 0.15,
+    "groupShare": 0.3,
+    "tailDof": 0
+   },
+   "groups": [
+    {
+     "id": "F1",
+     "name": {
+      "en": "Feeder F1",
+      "ru": "Фидер F1"
+     }
+    },
+    {
+     "id": "F2",
+     "name": {
+      "en": "Feeder F2",
+      "ru": "Фидер F2"
+     }
+    },
+    {
+     "id": "F3",
+     "name": {
+      "en": "Feeder F3",
+      "ru": "Фидер F3"
+     }
+    }
+   ],
+   "nodes": [
+    {
+     "id": "S1",
+     "label": "S1",
+     "group": "F1",
+     "x": 0.05,
+     "y": 0.38
+    },
+    {
+     "id": "S2",
+     "label": "S2",
+     "group": "F1",
+     "x": 0.127,
+     "y": 0.62
+    },
+    {
+     "id": "S3",
+     "label": "S3",
+     "group": "F1",
+     "x": 0.203,
+     "y": 0.38
+    },
+    {
+     "id": "S4",
+     "label": "S4",
+     "group": "F1",
+     "x": 0.28,
+     "y": 0.62
+    },
+    {
+     "id": "S5",
+     "label": "S5",
+     "group": "F2",
+     "x": 0.385,
+     "y": 0.38
+    },
+    {
+     "id": "S6",
+     "label": "S6",
+     "group": "F2",
+     "x": 0.462,
+     "y": 0.62
+    },
+    {
+     "id": "S7",
+     "label": "S7",
+     "group": "F2",
+     "x": 0.538,
+     "y": 0.38
+    },
+    {
+     "id": "S8",
+     "label": "S8",
+     "group": "F2",
+     "x": 0.615,
+     "y": 0.62
+    },
+    {
+     "id": "S9",
+     "label": "S9",
+     "group": "F3",
+     "x": 0.72,
+     "y": 0.38
+    },
+    {
+     "id": "S10",
+     "label": "S10",
+     "group": "F3",
+     "x": 0.797,
+     "y": 0.62
+    },
+    {
+     "id": "S11",
+     "label": "S11",
+     "group": "F3",
+     "x": 0.873,
+     "y": 0.38
+    },
+    {
+     "id": "S12",
+     "label": "S12",
+     "group": "F3",
+     "x": 0.95,
+     "y": 0.62
+    }
+   ],
+   "edges": [
+    {
+     "a": "S1",
+     "b": "S2",
+     "kind": "link"
+    },
+    {
+     "a": "S2",
+     "b": "S3",
+     "kind": "link"
+    },
+    {
+     "a": "S3",
+     "b": "S4",
+     "kind": "link"
+    },
+    {
+     "a": "S5",
+     "b": "S6",
+     "kind": "link"
+    },
+    {
+     "a": "S6",
+     "b": "S7",
+     "kind": "link"
+    },
+    {
+     "a": "S7",
+     "b": "S8",
+     "kind": "link"
+    },
+    {
+     "a": "S9",
+     "b": "S10",
+     "kind": "link"
+    },
+    {
+     "a": "S10",
+     "b": "S11",
+     "kind": "link"
+    },
+    {
+     "a": "S11",
+     "b": "S12",
+     "kind": "link"
+    },
+    {
+     "a": "S4",
+     "b": "S5",
+     "kind": "tie",
+     "label": {
+      "en": "tie line",
+      "ru": "перемычка"
+     }
+    },
+    {
+     "a": "S8",
+     "b": "S9",
+     "kind": "tie",
+     "label": {
+      "en": "tie line",
+      "ru": "перемычка"
+     }
+    }
+   ],
+   "channels": [
+    {
+     "name": {
+      "en": "Phase current I",
+      "ru": "Фазный ток I"
+     },
+     "unit": "A",
+     "sensor": {
+      "en": "CT + RTU",
+      "ru": "ТТ + RTU"
+     },
+     "rawRate": {
+      "en": "1 s (SCADA), 50/s (PMU)",
+      "ru": "1 с (SCADA), 50/с (PMU)"
+     },
+     "rateUsed": {
+      "en": "1 min max",
+      "ru": "максимум за 1 мин"
+     },
+     "evt": false
+    },
+    {
+     "name": {
+      "en": "Voltage U",
+      "ru": "Напряжение U"
+     },
+     "unit": "kV",
+     "sensor": {
+      "en": "VT + RTU",
+      "ru": "ТН + RTU"
+     },
+     "rawRate": {
+      "en": "1 s",
+      "ru": "1 с"
+     },
+     "rateUsed": {
+      "en": "1 min mean",
+      "ru": "среднее за 1 мин"
+     },
+     "evt": false
+    },
+    {
+     "name": {
+      "en": "Active power P",
+      "ru": "Активная мощность P"
+     },
+     "unit": "MW",
+     "sensor": {
+      "en": "RTU",
+      "ru": "RTU"
+     },
+     "rawRate": {
+      "en": "1 s",
+      "ru": "1 с"
+     },
+     "rateUsed": {
+      "en": "1 min mean",
+      "ru": "среднее за 1 мин"
+     },
+     "evt": false
+    },
+    {
+     "name": {
+      "en": "Load ratio P/P_nom",
+      "ru": "Коэффициент загрузки P/P_ном"
+     },
+     "unit": "–",
+     "sensor": {
+      "en": "derived",
+      "ru": "вычисляется"
+     },
+     "rawRate": {
+      "en": "–",
+      "ru": "–"
+     },
+     "rateUsed": {
+      "en": "1 min",
+      "ru": "1 мин"
+     },
+     "evt": true
+    }
+   ],
+   "dataPath": [
+    {
+     "en": "RTU / PMU",
+     "ru": "RTU / PMU"
+    },
+    {
+     "en": "IEC 60870-5-104 / IEC 61850",
+     "ru": "IEC 60870-5-104 / IEC 61850"
+    },
+    {
+     "en": "SCADA / EMS",
+     "ru": "SCADA / EMS"
+    },
+    {
+     "en": "historian",
+     "ru": "historian"
+    },
+    {
+     "en": "Parquet",
+     "ru": "Parquet"
+    },
+    {
+     "en": "H0 ingest",
+     "ru": "H0: загрузка"
+    }
+   ],
+   "background": {
+    "en": "One normal day without switching operations (B = 1440 min), so the daily load cycle is inside the background.",
+    "ru": "Один обычный день без переключений (B = 1440 мин), поэтому суточный цикл нагрузки входит в фон."
+   },
+   "splitGroup": {
+    "en": "Feeder: all substations of one feeder go to the same side of the split.",
+    "ru": "Фидер: все подстанции одного фидера попадают в одну часть разбиения."
+   },
+   "event": {
+    "source": "S7",
+    "onset": 2100,
+    "duration": 90,
+    "magnitude": 7,
+    "delay": 3,
+    "decay": 0.6,
+    "heavyTail": false
+   },
+   "defaults": {
+    "baseline": 1440,
+    "tailQuantile": 0.95,
+    "alarmProbability": 0.995,
+    "persistence": 2,
+    "topK": 2,
+    "refractory": 60
+   },
+   "p1": {
+    "en": "POT on the 1-min load ratio. p = 0.995 and r = 2 give a predicted ARL₀ of about 40 000 min, close to one false alarm per month; after a month in service the count of observed alarms checks this number.",
+    "ru": "POT по минутному коэффициенту загрузки. При p = 0,995 и r = 2 прогноз ARL₀ около 40 000 мин, то есть примерно одна ложная тревога в месяц; через месяц эксплуатации это число проверяется по наблюдаемым тревогам."
+   },
+   "p2": {
+    "en": "The graph is the grid topology. The overload starts at S7 and reaches S6 and S8 three minutes later, S5 and S9 through the tie lines weaker still; the ranking points to S7.",
+    "ru": "Граф – топология сети. Перегрузка начинается на S7 и через три минуты доходит до S6 и S8, через перемычки ещё слабее до S5 и S9; ранжирование указывает на S7."
+   },
+   "p3": {
+    "en": "The dispatcher gets the substation, the alarm time and the false-alarm wait. The agents explain them and cannot move the alarm.",
+    "ru": "Диспетчер получает подстанцию, время тревоги и ожидаемый интервал ложных тревог. Агенты поясняют эти числа и не могут сдвинуть тревогу."
+   },
+   "leakage": {
+    "en": "Neighbouring substations of one feeder share load. If minutes of feeder F2 are both in training and in test, a model is tested on what it has seen; the split must keep each feeder on one side.",
+    "ru": "Соседние подстанции одного фидера делят нагрузку. Если минуты фидера F2 есть и в обучении, и в тесте, модель проверяют на уже виденном; разбиение должно держать каждый фидер в одной части."
+   }
+  },
+  {
+   "id": "icu",
+   "name": {
+    "en": "ICU",
+    "ru": "Реанимация"
+   },
+   "stepSeconds": 60,
+   "n": 720,
+   "feature": {
+    "name": {
+     "en": "1-min trend deviation",
+     "ru": "отклонение минутного тренда"
+    },
+    "unit": {
+     "en": "z",
+     "ru": "z"
+    }
+   },
+   "signal": {
+    "level": 0,
+    "scale": 1,
+    "cycleAmp": 0,
+    "cyclePeriod": 0,
+    "memory": 0.3,
+    "groupShare": 0.35,
+    "tailDof": 0
+   },
+   "groups": [
+    {
+     "id": "resp",
+     "name": {
+      "en": "Respiratory",
+      "ru": "Дыхание"
+     }
+    },
+    {
+     "id": "cardio",
+     "name": {
+      "en": "Cardiovascular",
+      "ru": "Кровообращение"
+     }
+    },
+    {
+     "id": "temp",
+     "name": {
+      "en": "Temperature",
+      "ru": "Температура"
+     }
+    }
+   ],
+   "nodes": [
+    {
+     "id": "SpO2",
+     "label": "SpO₂",
+     "group": "resp",
+     "x": 0.1,
+     "y": 0.3
+    },
+    {
+     "id": "RR",
+     "label": "RR",
+     "group": "resp",
+     "x": 0.3,
+     "y": 0.18
+    },
+    {
+     "id": "EtCO2",
+     "label": "EtCO₂",
+     "group": "resp",
+     "x": 0.5,
+     "y": 0.16
+    },
+    {
+     "id": "HR",
+     "label": "HR",
+     "group": "cardio",
+     "x": 0.33,
+     "y": 0.72
+    },
+    {
+     "id": "MAP",
+     "label": "MAP",
+     "group": "cardio",
+     "x": 0.6,
+     "y": 0.78
+    },
+    {
+     "id": "T",
+     "label": "T",
+     "group": "temp",
+     "x": 0.88,
+     "y": 0.5
+    }
+   ],
+   "edges": [
+    {
+     "a": "SpO2",
+     "b": "RR",
+     "kind": "link"
+    },
+    {
+     "a": "RR",
+     "b": "EtCO2",
+     "kind": "link"
+    },
+    {
+     "a": "HR",
+     "b": "MAP",
+     "kind": "link"
+    },
+    {
+     "a": "SpO2",
+     "b": "HR",
+     "kind": "tie",
+     "label": {
+      "en": "physiological",
+      "ru": "физиологическая"
+     }
+    },
+    {
+     "a": "RR",
+     "b": "HR",
+     "kind": "tie",
+     "label": {
+      "en": "physiological",
+      "ru": "физиологическая"
+     }
+    },
+    {
+     "a": "MAP",
+     "b": "T",
+     "kind": "tie"
+    },
+    {
+     "a": "HR",
+     "b": "T",
+     "kind": "tie"
+    }
+   ],
+   "channels": [
+    {
+     "name": {
+      "en": "HR",
+      "ru": "ЧСС"
+     },
+     "unit": "1/min",
+     "sensor": {
+      "en": "ECG monitor",
+      "ru": "монитор ЭКГ"
+     },
+     "rawRate": {
+      "en": "250/s waveform",
+      "ru": "кривая 250/с"
+     },
+     "rateUsed": {
+      "en": "1 min trend",
+      "ru": "минутный тренд"
+     },
+     "evt": false
+    },
+    {
+     "name": {
+      "en": "SpO₂",
+      "ru": "SpO₂"
+     },
+     "unit": "%",
+     "sensor": {
+      "en": "pulse oximeter",
+      "ru": "пульсоксиметр"
+     },
+     "rawRate": {
+      "en": "1 s",
+      "ru": "1 с"
+     },
+     "rateUsed": {
+      "en": "1 min trend",
+      "ru": "минутный тренд"
+     },
+     "evt": false
+    },
+    {
+     "name": {
+      "en": "MAP",
+      "ru": "Среднее АД"
+     },
+     "unit": "mmHg",
+     "sensor": {
+      "en": "arterial line / cuff",
+      "ru": "артериальная линия / манжета"
+     },
+     "rawRate": {
+      "en": "1 s / 15 min",
+      "ru": "1 с / 15 мин"
+     },
+     "rateUsed": {
+      "en": "1 min trend",
+      "ru": "минутный тренд"
+     },
+     "evt": false
+    },
+    {
+     "name": {
+      "en": "RR",
+      "ru": "ЧД"
+     },
+     "unit": "1/min",
+     "sensor": {
+      "en": "impedance / ventilator",
+      "ru": "импеданс / аппарат ИВЛ"
+     },
+     "rawRate": {
+      "en": "1 s",
+      "ru": "1 с"
+     },
+     "rateUsed": {
+      "en": "1 min trend",
+      "ru": "минутный тренд"
+     },
+     "evt": false
+    },
+    {
+     "name": {
+      "en": "EtCO₂",
+      "ru": "EtCO₂"
+     },
+     "unit": "mmHg",
+     "sensor": {
+      "en": "capnograph",
+      "ru": "капнограф"
+     },
+     "rawRate": {
+      "en": "1 s",
+      "ru": "1 с"
+     },
+     "rateUsed": {
+      "en": "1 min trend",
+      "ru": "минутный тренд"
+     },
+     "evt": false
+    },
+    {
+     "name": {
+      "en": "T",
+      "ru": "Температура"
+     },
+     "unit": "°C",
+     "sensor": {
+      "en": "probe",
+      "ru": "датчик"
+     },
+     "rawRate": {
+      "en": "1 min",
+      "ru": "1 мин"
+     },
+     "rateUsed": {
+      "en": "1 min",
+      "ru": "1 мин"
+     },
+     "evt": false
+    },
+    {
+     "name": {
+      "en": "Deviation from the patient's own trend",
+      "ru": "Отклонение от собственного тренда пациента"
+     },
+     "unit": {
+      "en": "z",
+      "ru": "z"
+     },
+     "sensor": {
+      "en": "derived per channel",
+      "ru": "вычисляется по каждому каналу"
+     },
+     "rawRate": {
+      "en": "–",
+      "ru": "–"
+     },
+     "rateUsed": {
+      "en": "1 min",
+      "ru": "1 мин"
+     },
+     "evt": true
+    }
+   ],
+   "dataPath": [
+    {
+     "en": "bedside monitor",
+     "ru": "прикроватный монитор"
+    },
+    {
+     "en": "HL7 v2 gateway",
+     "ru": "шлюз HL7 v2"
+    },
+    {
+     "en": "clinical data warehouse",
+     "ru": "клиническое хранилище"
+    },
+    {
+     "en": "de-identified export",
+     "ru": "обезличенная выгрузка"
+    },
+    {
+     "en": "H0 ingest",
+     "ru": "H0: загрузка"
+    }
+   ],
+   "background": {
+    "en": "The patient's own first 6 hours in the unit (B = 360 min).",
+    "ru": "Первые 6 часов самого пациента в отделении (B = 360 мин)."
+   },
+   "splitGroup": {
+    "en": "Patient: all minutes of one patient on one side; beds that share a nurse or a ventilator unit form a higher-level group.",
+    "ru": "Пациент: все минуты одного пациента в одной части; койки с общей медсестрой или общим блоком ИВЛ образуют группу верхнего уровня."
+   },
+   "event": {
+    "source": "SpO2",
+    "onset": 470,
+    "duration": 70,
+    "magnitude": 7,
+    "delay": 8,
+    "decay": 0.65,
+    "heavyTail": false
+   },
+   "defaults": {
+    "baseline": 360,
+    "tailQuantile": 0.95,
+    "alarmProbability": 0.99,
+    "persistence": 2,
+    "topK": 2,
+    "refractory": 60
+   },
+   "p1": {
+    "en": "The threshold comes from this patient's own background, so the false-alarm wait is stated per patient: p = 0.99 and r = 2 give about 10 000 min, one false alarm per week of monitoring.",
+    "ru": "Порог берётся из собственного фона пациента, поэтому ожидаемый интервал ложных тревог указывается для каждого пациента: при p = 0,99 и r = 2 это около 10 000 мин, одна ложная тревога за неделю наблюдения."
+   },
+   "p2": {
+    "en": "The channel graph shows which signal drives the alarm: SpO₂ falls first, RR and HR follow, MAP later.",
+    "ru": "Граф каналов показывает, какой сигнал ведёт тревогу: сначала падает SpO₂, затем следуют ЧД и ЧСС, позже среднее АД."
+   },
+   "p3": {
+    "en": "The agents attach guideline sources to the note. The doctor decides; the agents cannot change the alarm or the named channel.",
+    "ru": "Агенты прикладывают к записи источники из клинических рекомендаций. Решение принимает врач; агенты не могут изменить тревогу или указанный канал."
+   },
+   "leakage": {
+    "en": "Minutes of one patient are strongly alike. A random split puts the same patient in training and in test and reports quality on a known patient; the split is by patient.",
+    "ru": "Минуты одного пациента сильно похожи. Случайное разбиение помещает одного пациента и в обучение, и в тест и сообщает качество на знакомом пациенте; разбиение выполняется по пациентам."
+   }
+  },
+  {
+   "id": "bridge",
+   "name": {
+    "en": "Bridge",
+    "ru": "Мост"
+   },
+   "stepSeconds": 60,
+   "n": 2880,
+   "feature": {
+    "name": {
+     "en": "1-min strain RMS",
+     "ru": "СКЗ деформации за 1 мин"
+    },
+    "unit": "µε"
+   },
+   "signal": {
+    "level": 120,
+    "scale": 6,
+    "cycleAmp": 1.0,
+    "cyclePeriod": 1440,
+    "memory": 0.15,
+    "groupShare": 0.3,
+    "tailDof": 0
+   },
+   "groups": [
+    {
+     "id": "Span1",
+     "name": {
+      "en": "Span 1",
+      "ru": "Пролёт 1"
+     }
+    },
+    {
+     "id": "Span2",
+     "name": {
+      "en": "Span 2",
+      "ru": "Пролёт 2"
+     }
+    },
+    {
+     "id": "Span3",
+     "name": {
+      "en": "Span 3",
+      "ru": "Пролёт 3"
+     }
+    }
+   ],
+   "nodes": [
+    {
+     "id": "G1",
+     "label": "G1",
+     "group": "Span1",
+     "x": 0.05,
+     "y": 0.35
+    },
+    {
+     "id": "G2",
+     "label": "G2",
+     "group": "Span1",
+     "x": 0.127,
+     "y": 0.55
+    },
+    {
+     "id": "G3",
+     "label": "G3",
+     "group": "Span1",
+     "x": 0.203,
+     "y": 0.35
+    },
+    {
+     "id": "G4",
+     "label": "G4",
+     "group": "Span1",
+     "x": 0.28,
+     "y": 0.55
+    },
+    {
+     "id": "G5",
+     "label": "G5",
+     "group": "Span2",
+     "x": 0.385,
+     "y": 0.35
+    },
+    {
+     "id": "G6",
+     "label": "G6",
+     "group": "Span2",
+     "x": 0.462,
+     "y": 0.55
+    },
+    {
+     "id": "G7",
+     "label": "G7",
+     "group": "Span2",
+     "x": 0.538,
+     "y": 0.35
+    },
+    {
+     "id": "G8",
+     "label": "G8",
+     "group": "Span2",
+     "x": 0.615,
+     "y": 0.55
+    },
+    {
+     "id": "G9",
+     "label": "G9",
+     "group": "Span3",
+     "x": 0.72,
+     "y": 0.35
+    },
+    {
+     "id": "G10",
+     "label": "G10",
+     "group": "Span3",
+     "x": 0.797,
+     "y": 0.55
+    },
+    {
+     "id": "G11",
+     "label": "G11",
+     "group": "Span3",
+     "x": 0.873,
+     "y": 0.35
+    },
+    {
+     "id": "G12",
+     "label": "G12",
+     "group": "Span3",
+     "x": 0.95,
+     "y": 0.55
+    }
+   ],
+   "edges": [
+    {
+     "a": "G1",
+     "b": "G2",
+     "kind": "link"
+    },
+    {
+     "a": "G2",
+     "b": "G3",
+     "kind": "link"
+    },
+    {
+     "a": "G3",
+     "b": "G4",
+     "kind": "link"
+    },
+    {
+     "a": "G5",
+     "b": "G6",
+     "kind": "link"
+    },
+    {
+     "a": "G6",
+     "b": "G7",
+     "kind": "link"
+    },
+    {
+     "a": "G7",
+     "b": "G8",
+     "kind": "link"
+    },
+    {
+     "a": "G9",
+     "b": "G10",
+     "kind": "link"
+    },
+    {
+     "a": "G10",
+     "b": "G11",
+     "kind": "link"
+    },
+    {
+     "a": "G11",
+     "b": "G12",
+     "kind": "link"
+    },
+    {
+     "a": "G4",
+     "b": "G5",
+     "kind": "tie",
+     "label": {
+      "en": "pier P1",
+      "ru": "опора P1"
+     }
+    },
+    {
+     "a": "G8",
+     "b": "G9",
+     "kind": "tie",
+     "label": {
+      "en": "pier P2",
+      "ru": "опора P2"
+     }
+    }
+   ],
+   "channels": [
+    {
+     "name": {
+      "en": "Strain ε",
+      "ru": "Деформация ε"
+     },
+     "unit": "µε",
+     "sensor": {
+      "en": "foil / fibre-Bragg gauge",
+      "ru": "фольговый / волоконно-брэгговский датчик"
+     },
+     "rawRate": {
+      "en": "100/s",
+      "ru": "100/с"
+     },
+     "rateUsed": {
+      "en": "1 min RMS and max",
+      "ru": "СКЗ и максимум за 1 мин"
+     },
+     "evt": true
+    },
+    {
+     "name": {
+      "en": "Deck temperature",
+      "ru": "Температура настила"
+     },
+     "unit": "°C",
+     "sensor": {
+      "en": "thermistor",
+      "ru": "терморезистор"
+     },
+     "rawRate": {
+      "en": "1 min",
+      "ru": "1 мин"
+     },
+     "rateUsed": {
+      "en": "1 min (covariate)",
+      "ru": "1 мин (ковариата)"
+     },
+     "evt": false
+    },
+    {
+     "name": {
+      "en": "Traffic count",
+      "ru": "Интенсивность движения"
+     },
+     "unit": {
+      "en": "vehicles",
+      "ru": "ТС"
+     },
+     "sensor": {
+      "en": "weigh-in-motion",
+      "ru": "весы в движении"
+     },
+     "rawRate": {
+      "en": "per vehicle",
+      "ru": "по каждому ТС"
+     },
+     "rateUsed": {
+      "en": "1 min",
+      "ru": "1 мин"
+     },
+     "evt": false
+    }
+   ],
+   "dataPath": [
+    {
+     "en": "data logger",
+     "ru": "регистратор"
+    },
+    {
+     "en": "4G gateway",
+     "ru": "шлюз 4G"
+    },
+    {
+     "en": "SHM server",
+     "ru": "сервер СМК"
+    },
+    {
+     "en": "time-series DB",
+     "ru": "БД временных рядов"
+    },
+    {
+     "en": "H0 ingest",
+     "ru": "H0: загрузка"
+    }
+   ],
+   "background": {
+    "en": "One calm day of normal traffic in the same season (B = 1440 min).",
+    "ru": "Один спокойный день обычного движения в том же сезоне (B = 1440 мин)."
+   },
+   "splitGroup": {
+    "en": "Span: all gauges of one span on one side of the split.",
+    "ru": "Пролёт: все датчики одного пролёта в одной части разбиения."
+   },
+   "event": {
+    "source": "G6",
+    "onset": 2000,
+    "duration": 120,
+    "magnitude": 7,
+    "delay": 4,
+    "decay": 0.6,
+    "heavyTail": false
+   },
+   "defaults": {
+    "baseline": 1440,
+    "tailQuantile": 0.95,
+    "alarmProbability": 0.995,
+    "persistence": 2,
+    "topK": 2,
+    "refractory": 60
+   },
+   "p1": {
+    "en": "If the observed false alarms are far above the prediction, the background was not normal, for example the season changed after the background window; the check on the event-free record reports it instead of hiding it.",
+    "ru": "Если наблюдаемых ложных тревог намного больше прогноза, фон был ненормальным, например после окна фона сменился сезон; проверка на записи без события сообщает об этом, а не скрывает."
+   },
+   "p2": {
+    "en": "Split by span. The graph points to span 2 and gauge G6; even if edges give no accuracy gain, they make the answer traceable along the structure.",
+    "ru": "Разбиение по пролётам. Граф указывает на пролёт 2 и датчик G6; даже если рёбра не дают выигрыша в точности, они делают ответ прослеживаемым по конструкции."
+   },
+   "p3": {
+    "en": "The engineer receives the gauge, the span and the alarm time; the decision about closing a lane is theirs.",
+    "ru": "Инженер получает датчик, пролёт и время тревоги; решение о закрытии полосы принимает он."
+   },
+   "leakage": {
+    "en": "Gauges of one span see the same vehicles. Minutes of span 2 in both training and test inflate the measured quality; the split keeps each span whole.",
+    "ru": "Датчики одного пролёта видят одни и те же машины. Минуты пролёта 2 и в обучении, и в тесте завышают измеренное качество; разбиение сохраняет пролёт целиком."
+   }
+  },
+  {
+   "id": "dc",
+   "name": {
+    "en": "Data centre",
+    "ru": "ЦОД"
+   },
+   "stepSeconds": 15,
+   "n": 8640,
+   "feature": {
+    "name": {
+     "en": "15-s packet loss",
+     "ru": "потери пакетов за 15 с"
+    },
+    "unit": "%"
+   },
+   "signal": {
+    "level": 0.05,
+    "scale": 0.01,
+    "cycleAmp": 0.8,
+    "cyclePeriod": 5760,
+    "memory": 0.3,
+    "groupShare": 0.3,
+    "tailDof": 0
+   },
+   "groups": [
+    {
+     "id": "core",
+     "name": {
+      "en": "Core",
+      "ru": "Ядро"
+     }
+    },
+    {
+     "id": "rackA",
+     "name": {
+      "en": "Rack A",
+      "ru": "Стойка A"
+     }
+    },
+    {
+     "id": "rackB",
+     "name": {
+      "en": "Rack B",
+      "ru": "Стойка B"
+     }
+    },
+    {
+     "id": "rackC",
+     "name": {
+      "en": "Rack C",
+      "ru": "Стойка C"
+     }
+    }
+   ],
+   "nodes": [
+    {
+     "id": "Core",
+     "label": "Core",
+     "group": "core",
+     "x": 0.5,
+     "y": 0.1
+    },
+    {
+     "id": "ToR-A",
+     "label": "ToR-A",
+     "group": "rackA",
+     "x": 0.17,
+     "y": 0.42
+    },
+    {
+     "id": "ToR-B",
+     "label": "ToR-B",
+     "group": "rackB",
+     "x": 0.5,
+     "y": 0.42
+    },
+    {
+     "id": "ToR-C",
+     "label": "ToR-C",
+     "group": "rackC",
+     "x": 0.83,
+     "y": 0.42
+    },
+    {
+     "id": "A1",
+     "label": "A1",
+     "group": "rackA",
+     "x": 0.065,
+     "y": 0.82
+    },
+    {
+     "id": "A2",
+     "label": "A2",
+     "group": "rackA",
+     "x": 0.135,
+     "y": 0.82
+    },
+    {
+     "id": "A3",
+     "label": "A3",
+     "group": "rackA",
+     "x": 0.205,
+     "y": 0.82
+    },
+    {
+     "id": "A4",
+     "label": "A4",
+     "group": "rackA",
+     "x": 0.275,
+     "y": 0.82
+    },
+    {
+     "id": "B1",
+     "label": "B1",
+     "group": "rackB",
+     "x": 0.395,
+     "y": 0.82
+    },
+    {
+     "id": "B2",
+     "label": "B2",
+     "group": "rackB",
+     "x": 0.465,
+     "y": 0.82
+    },
+    {
+     "id": "B3",
+     "label": "B3",
+     "group": "rackB",
+     "x": 0.535,
+     "y": 0.82
+    },
+    {
+     "id": "B4",
+     "label": "B4",
+     "group": "rackB",
+     "x": 0.605,
+     "y": 0.82
+    },
+    {
+     "id": "C1",
+     "label": "C1",
+     "group": "rackC",
+     "x": 0.725,
+     "y": 0.82
+    },
+    {
+     "id": "C2",
+     "label": "C2",
+     "group": "rackC",
+     "x": 0.795,
+     "y": 0.82
+    },
+    {
+     "id": "C3",
+     "label": "C3",
+     "group": "rackC",
+     "x": 0.865,
+     "y": 0.82
+    },
+    {
+     "id": "C4",
+     "label": "C4",
+     "group": "rackC",
+     "x": 0.935,
+     "y": 0.82
+    }
+   ],
+   "edges": [
+    {
+     "a": "Core",
+     "b": "ToR-A",
+     "kind": "link"
+    },
+    {
+     "a": "Core",
+     "b": "ToR-B",
+     "kind": "link"
+    },
+    {
+     "a": "Core",
+     "b": "ToR-C",
+     "kind": "link"
+    },
+    {
+     "a": "ToR-A",
+     "b": "A1",
+     "kind": "link"
+    },
+    {
+     "a": "ToR-A",
+     "b": "A2",
+     "kind": "link"
+    },
+    {
+     "a": "ToR-A",
+     "b": "A3",
+     "kind": "link"
+    },
+    {
+     "a": "ToR-A",
+     "b": "A4",
+     "kind": "link"
+    },
+    {
+     "a": "ToR-B",
+     "b": "B1",
+     "kind": "link"
+    },
+    {
+     "a": "ToR-B",
+     "b": "B2",
+     "kind": "link"
+    },
+    {
+     "a": "ToR-B",
+     "b": "B3",
+     "kind": "link"
+    },
+    {
+     "a": "ToR-B",
+     "b": "B4",
+     "kind": "link"
+    },
+    {
+     "a": "ToR-C",
+     "b": "C1",
+     "kind": "link"
+    },
+    {
+     "a": "ToR-C",
+     "b": "C2",
+     "kind": "link"
+    },
+    {
+     "a": "ToR-C",
+     "b": "C3",
+     "kind": "link"
+    },
+    {
+     "a": "ToR-C",
+     "b": "C4",
+     "kind": "link"
+    }
+   ],
+   "channels": [
+    {
+     "name": {
+      "en": "CPU load",
+      "ru": "Загрузка CPU"
+     },
+     "unit": "%",
+     "sensor": {
+      "en": "node exporter",
+      "ru": "node exporter"
+     },
+     "rawRate": {
+      "en": "15 s",
+      "ru": "15 с"
+     },
+     "rateUsed": {
+      "en": "15 s",
+      "ru": "15 с"
+     },
+     "evt": false
+    },
+    {
+     "name": {
+      "en": "Inlet temperature",
+      "ru": "Температура на входе"
+     },
+     "unit": "°C",
+     "sensor": {
+      "en": "IPMI / BMC",
+      "ru": "IPMI / BMC"
+     },
+     "rawRate": {
+      "en": "30 s",
+      "ru": "30 с"
+     },
+     "rateUsed": {
+      "en": "15 s (held)",
+      "ru": "15 с (с удержанием)"
+     },
+     "evt": false
+    },
+    {
+     "name": {
+      "en": "Packet loss",
+      "ru": "Потери пакетов"
+     },
+     "unit": "%",
+     "sensor": {
+      "en": "SNMP / switch counters",
+      "ru": "SNMP / счётчики коммутатора"
+     },
+     "rawRate": {
+      "en": "15 s",
+      "ru": "15 с"
+     },
+     "rateUsed": {
+      "en": "15 s",
+      "ru": "15 с"
+     },
+     "evt": true
+    },
+    {
+     "name": {
+      "en": "Latency p99",
+      "ru": "Задержка p99"
+     },
+     "unit": "ms",
+     "sensor": {
+      "en": "probes",
+      "ru": "зонды"
+     },
+     "rawRate": {
+      "en": "15 s",
+      "ru": "15 с"
+     },
+     "rateUsed": {
+      "en": "15 s",
+      "ru": "15 с"
+     },
+     "evt": false
+    }
+   ],
+   "dataPath": [
+    {
+     "en": "SNMP / IPMI / exporters",
+     "ru": "SNMP / IPMI / экспортеры"
+    },
+    {
+     "en": "Prometheus",
+     "ru": "Prometheus"
+    },
+    {
+     "en": "long-term store",
+     "ru": "долговременное хранилище"
+    },
+    {
+     "en": "query export",
+     "ru": "выгрузка запросом"
+    },
+    {
+     "en": "H0 ingest",
+     "ru": "H0: загрузка"
+    }
+   ],
+   "background": {
+    "en": "One normal day without deployments (B = 5760 samples of 15 s).",
+    "ru": "Один обычный день без развёртываний (B = 5760 отсчётов по 15 с)."
+   },
+   "splitGroup": {
+    "en": "Rack: a top-of-rack switch and its four servers on one side of the split.",
+    "ru": "Стойка: коммутатор стойки и четыре его сервера в одной части разбиения."
+   },
+   "event": {
+    "source": "ToR-B",
+    "onset": 6300,
+    "duration": 40,
+    "magnitude": 8,
+    "delay": 2,
+    "decay": 0.7,
+    "heavyTail": false
+   },
+   "defaults": {
+    "baseline": 5760,
+    "tailQuantile": 0.95,
+    "alarmProbability": 0.995,
+    "persistence": 2,
+    "topK": 1,
+    "refractory": 120
+   },
+   "p1": {
+    "en": "The threshold has a known false-alarm rate: p = 0.995 and r = 2 give about 40 000 samples of 15 s, close to one false page per week for the on-call engineer.",
+    "ru": "Порог имеет известную частоту ложных тревог: при p = 0,995 и r = 2 это около 40 000 отсчётов по 15 с, примерно одна ложная тревога в неделю для дежурного инженера."
+   },
+   "p2": {
+    "en": "The switch ToR-B runs no workload of its own. Its counters react first and the network graph shows it as the common neighbour of the four servers of rack B, so the alarm is traced to the switch, not to a server.",
+    "ru": "Коммутатор ToR-B не выполняет собственной нагрузки. Его счётчики реагируют первыми, а граф сети показывает его как общего соседа четырёх серверов стойки B, поэтому тревога прослеживается до коммутатора, а не до сервера."
+   },
+   "p3": {
+    "en": "The agents draft the incident report with logs as sources. This example is closest to specialty 2.3.5 (computing systems and networks).",
+    "ru": "Агенты готовят черновик отчёта об инциденте со ссылками на журналы. Этот пример ближе всего к специальности 2.3.5 (вычислительные системы и сети)."
+   },
+   "leakage": {
+    "en": "Servers of one rack share a switch and fail together. Samples of rack B on both sides of a random split leak the incident into training; the split keeps each rack whole.",
+    "ru": "Серверы одной стойки делят коммутатор и отказывают вместе. Отсчёты стойки B по обе стороны случайного разбиения переносят инцидент в обучение; разбиение сохраняет стойку целиком."
+   }
+  },
+  {
+   "id": "pipeline",
+   "name": {
+    "en": "Oil pipeline",
+    "ru": "Нефтепровод"
+   },
+   "stepSeconds": 1,
+   "n": 1800,
+   "feature": {
+    "name": {
+     "en": "pressure drop rate −dP/dt",
+     "ru": "скорость падения давления −dP/dt"
+    },
+    "unit": "bar/s"
+   },
+   "signal": {
+    "level": 0,
+    "scale": 0.02,
+    "cycleAmp": 0,
+    "cyclePeriod": 0,
+    "memory": 0.3,
+    "groupShare": 0.25,
+    "tailDof": 0
+   },
+   "groups": [
+    {
+     "id": "Sec1",
+     "name": {
+      "en": "Section 1",
+      "ru": "Участок 1"
+     }
+    },
+    {
+     "id": "Sec2",
+     "name": {
+      "en": "Section 2",
+      "ru": "Участок 2"
+     }
+    },
+    {
+     "id": "Sec3",
+     "name": {
+      "en": "Section 3",
+      "ru": "Участок 3"
+     }
+    },
+    {
+     "id": "Sec4",
+     "name": {
+      "en": "Section 4",
+      "ru": "Участок 4"
+     }
+    }
+   ],
+   "nodes": [
+    {
+     "id": "P1",
+     "label": "P1",
+     "group": "Sec1",
+     "x": 0.05,
+     "y": 0.5
+    },
+    {
+     "id": "P2",
+     "label": "P2",
+     "group": "Sec1",
+     "x": 0.125,
+     "y": 0.5
+    },
+    {
+     "id": "P3",
+     "label": "P3",
+     "group": "Sec1",
+     "x": 0.2,
+     "y": 0.5
+    },
+    {
+     "id": "P4",
+     "label": "P4",
+     "group": "Sec2",
+     "x": 0.3,
+     "y": 0.5
+    },
+    {
+     "id": "P5",
+     "label": "P5",
+     "group": "Sec2",
+     "x": 0.375,
+     "y": 0.5
+    },
+    {
+     "id": "P6",
+     "label": "P6",
+     "group": "Sec2",
+     "x": 0.45,
+     "y": 0.5
+    },
+    {
+     "id": "P7",
+     "label": "P7",
+     "group": "Sec3",
+     "x": 0.55,
+     "y": 0.5
+    },
+    {
+     "id": "P8",
+     "label": "P8",
+     "group": "Sec3",
+     "x": 0.625,
+     "y": 0.5
+    },
+    {
+     "id": "P9",
+     "label": "P9",
+     "group": "Sec3",
+     "x": 0.7,
+     "y": 0.5
+    },
+    {
+     "id": "P10",
+     "label": "P10",
+     "group": "Sec4",
+     "x": 0.8,
+     "y": 0.5
+    },
+    {
+     "id": "P11",
+     "label": "P11",
+     "group": "Sec4",
+     "x": 0.875,
+     "y": 0.5
+    },
+    {
+     "id": "P12",
+     "label": "P12",
+     "group": "Sec4",
+     "x": 0.95,
+     "y": 0.5
+    }
+   ],
+   "edges": [
+    {
+     "a": "P1",
+     "b": "P2",
+     "kind": "link"
+    },
+    {
+     "a": "P2",
+     "b": "P3",
+     "kind": "link"
+    },
+    {
+     "a": "P3",
+     "b": "P4",
+     "kind": "tie",
+     "label": {
+      "en": "valve V1",
+      "ru": "задвижка V1"
+     }
+    },
+    {
+     "a": "P4",
+     "b": "P5",
+     "kind": "link"
+    },
+    {
+     "a": "P5",
+     "b": "P6",
+     "kind": "link"
+    },
+    {
+     "a": "P6",
+     "b": "P7",
+     "kind": "tie",
+     "label": {
+      "en": "valve V2",
+      "ru": "задвижка V2"
+     }
+    },
+    {
+     "a": "P7",
+     "b": "P8",
+     "kind": "link"
+    },
+    {
+     "a": "P8",
+     "b": "P9",
+     "kind": "link"
+    },
+    {
+     "a": "P9",
+     "b": "P10",
+     "kind": "tie",
+     "label": {
+      "en": "valve V3",
+      "ru": "задвижка V3"
+     }
+    },
+    {
+     "a": "P10",
+     "b": "P11",
+     "kind": "link"
+    },
+    {
+     "a": "P11",
+     "b": "P12",
+     "kind": "link"
+    }
+   ],
+   "channels": [
+    {
+     "name": {
+      "en": "Pressure",
+      "ru": "Давление"
+     },
+     "unit": "bar",
+     "sensor": {
+      "en": "pressure transmitter",
+      "ru": "датчик давления"
+     },
+     "rawRate": {
+      "en": "1/s",
+      "ru": "1/с"
+     },
+     "rateUsed": {
+      "en": "1 s",
+      "ru": "1 с"
+     },
+     "evt": false
+    },
+    {
+     "name": {
+      "en": "Pressure drop rate −dP/dt",
+      "ru": "Скорость падения давления −dP/dt"
+     },
+     "unit": "bar/s",
+     "sensor": {
+      "en": "derived",
+      "ru": "вычисляется"
+     },
+     "rawRate": {
+      "en": "–",
+      "ru": "–"
+     },
+     "rateUsed": {
+      "en": "1 s",
+      "ru": "1 с"
+     },
+     "evt": true
+    },
+    {
+     "name": {
+      "en": "Flow (inlet, outlet)",
+      "ru": "Расход (вход, выход)"
+     },
+     "unit": "m³/h",
+     "sensor": {
+      "en": "flow meters",
+      "ru": "расходомеры"
+     },
+     "rawRate": {
+      "en": "1/s",
+      "ru": "1/с"
+     },
+     "rateUsed": {
+      "en": "1 s (covariate)",
+      "ru": "1 с (ковариата)"
+     },
+     "evt": false
+    },
+    {
+     "name": {
+      "en": "Temperature",
+      "ru": "Температура"
+     },
+     "unit": "°C",
+     "sensor": {
+      "en": "RTD",
+      "ru": "термосопротивление"
+     },
+     "rawRate": {
+      "en": "10 s",
+      "ru": "10 с"
+     },
+     "rateUsed": {
+      "en": "10 s",
+      "ru": "10 с"
+     },
+     "evt": false
+    }
+   ],
+   "dataPath": [
+    {
+     "en": "transmitter",
+     "ru": "датчик"
+    },
+    {
+     "en": "RTU",
+     "ru": "RTU"
+    },
+    {
+     "en": "SCADA (Modbus / IEC 104)",
+     "ru": "SCADA (Modbus / IEC 104)"
+    },
+    {
+     "en": "historian",
+     "ru": "historian"
+    },
+    {
+     "en": "H0 ingest",
+     "ru": "H0: загрузка"
+    }
+   ],
+   "background": {
+    "en": "15 minutes of normal pumping without start-ups (B = 900 s).",
+    "ru": "15 минут обычной перекачки без пусков (B = 900 с)."
+   },
+   "splitGroup": {
+    "en": "Section between block valves: its three sensors on one side of the split.",
+    "ru": "Участок между задвижками: его три датчика в одной части разбиения."
+   },
+   "event": {
+    "source": "P8",
+    "onset": 1200,
+    "duration": 40,
+    "magnitude": 7,
+    "delay": 5,
+    "decay": 0.7,
+    "heavyTail": false,
+    "bidirectional": true
+   },
+   "defaults": {
+    "baseline": 900,
+    "tailQuantile": 0.95,
+    "alarmProbability": 0.995,
+    "persistence": 3,
+    "topK": 2,
+    "refractory": 60
+   },
+   "p1": {
+    "en": "Threshold on −dP/dt from normal operation. With p = 0.995 and r = 3 the predicted wait for a false alarm is about 8·10⁶ s, some three months, if exceedances were independent; the event-free record checks it.",
+    "ru": "Порог по −dP/dt из штатной работы. При p = 0,995 и r = 3 прогноз ожидания ложной тревоги около 8·10⁶ с, примерно три месяца, если превышения независимы; запись без события это проверяет."
+   },
+   "p2": {
+    "en": "The graph is a chain of pipe sections; it points to the section of the leak. With a single sensor only the moment is identifiable, not the place (corollary of Theorem 6.1).",
+    "ru": "Граф – цепочка участков трубы; он указывает участок утечки. По одному датчику идентифицируем только момент, но не место (следствие теоремы 6.1)."
+   },
+   "p3": {
+    "en": "The operator gets the section between valves V2 and V3 and the time; closing the valves is the operator's decision.",
+    "ru": "Оператор получает участок между задвижками V2 и V3 и время; решение о закрытии задвижек принимает оператор."
+   },
+   "leakage": {
+    "en": "The pressure wave reaches neighbouring sensors seconds apart, so their samples are near copies. A random split tests on copies of the training data; the split keeps each section whole.",
+    "ru": "Волна давления доходит до соседних датчиков с разницей в секунды, поэтому их отсчёты почти совпадают. Случайное разбиение проверяет на копиях обучающих данных; разбиение сохраняет участок целиком."
+   }
+  },
+  {
+   "id": "pumps",
+   "name": {
+    "en": "Pumping station",
+    "ru": "Насосная станция"
+   },
+   "stepSeconds": 60,
+   "n": 17280,
+   "feature": {
+    "name": {
+     "en": "bearing-band vibration power",
+     "ru": "мощность вибрации в полосе подшипника"
+    },
+    "unit": "g²"
+   },
+   "signal": {
+    "level": 0.4,
+    "scale": 0.05,
+    "cycleAmp": 0,
+    "cyclePeriod": 0,
+    "memory": 0.2,
+    "groupShare": 0.3,
+    "tailDof": 5
+   },
+   "groups": [
+    {
+     "id": "pipeA",
+     "name": {
+      "en": "Pipe A",
+      "ru": "Труба A"
+     }
+    },
+    {
+     "id": "pipeB",
+     "name": {
+      "en": "Pipe B",
+      "ru": "Труба B"
+     }
+    },
+    {
+     "id": "header",
+     "name": {
+      "en": "Header",
+      "ru": "Коллектор"
+     }
+    }
+   ],
+   "nodes": [
+    {
+     "id": "Pu1",
+     "label": "Pu1",
+     "group": "pipeA",
+     "x": 0.08,
+     "y": 0.22
+    },
+    {
+     "id": "Pu2",
+     "label": "Pu2",
+     "group": "pipeA",
+     "x": 0.28,
+     "y": 0.22
+    },
+    {
+     "id": "Pu3",
+     "label": "Pu3",
+     "group": "pipeA",
+     "x": 0.48,
+     "y": 0.22
+    },
+    {
+     "id": "Pu4",
+     "label": "Pu4",
+     "group": "pipeB",
+     "x": 0.08,
+     "y": 0.78
+    },
+    {
+     "id": "Pu5",
+     "label": "Pu5",
+     "group": "pipeB",
+     "x": 0.28,
+     "y": 0.78
+    },
+    {
+     "id": "Pu6",
+     "label": "Pu6",
+     "group": "pipeB",
+     "x": 0.48,
+     "y": 0.78
+    },
+    {
+     "id": "H",
+     "label": "H",
+     "group": "header",
+     "x": 0.82,
+     "y": 0.5
+    }
+   ],
+   "edges": [
+    {
+     "a": "Pu1",
+     "b": "Pu2",
+     "kind": "link"
+    },
+    {
+     "a": "Pu2",
+     "b": "Pu3",
+     "kind": "link"
+    },
+    {
+     "a": "Pu4",
+     "b": "Pu5",
+     "kind": "link"
+    },
+    {
+     "a": "Pu5",
+     "b": "Pu6",
+     "kind": "link"
+    },
+    {
+     "a": "Pu3",
+     "b": "H",
+     "kind": "tie",
+     "label": {
+      "en": "manifold A",
+      "ru": "коллектор A"
+     }
+    },
+    {
+     "a": "Pu4",
+     "b": "H",
+     "kind": "tie",
+     "label": {
+      "en": "manifold B",
+      "ru": "коллектор B"
+     }
+    }
+   ],
+   "channels": [
+    {
+     "name": {
+      "en": "Vibration acceleration",
+      "ru": "Виброускорение"
+     },
+     "unit": "g",
+     "sensor": {
+      "en": "piezo accelerometer",
+      "ru": "пьезоакселерометр"
+     },
+     "rawRate": {
+      "en": "10 kHz bursts",
+      "ru": "пакеты 10 кГц"
+     },
+     "rateUsed": {
+      "en": "1 min band power",
+      "ru": "мощность в полосе за 1 мин"
+     },
+     "evt": true
+    },
+    {
+     "name": {
+      "en": "Motor current",
+      "ru": "Ток двигателя"
+     },
+     "unit": "A",
+     "sensor": {
+      "en": "CT",
+      "ru": "ТТ"
+     },
+     "rawRate": {
+      "en": "1/s",
+      "ru": "1/с"
+     },
+     "rateUsed": {
+      "en": "1 min mean",
+      "ru": "среднее за 1 мин"
+     },
+     "evt": false
+    },
+    {
+     "name": {
+      "en": "Discharge pressure",
+      "ru": "Давление нагнетания"
+     },
+     "unit": "bar",
+     "sensor": {
+      "en": "transmitter",
+      "ru": "датчик"
+     },
+     "rawRate": {
+      "en": "1/s",
+      "ru": "1/с"
+     },
+     "rateUsed": {
+      "en": "1 min mean",
+      "ru": "среднее за 1 мин"
+     },
+     "evt": false
+    },
+    {
+     "name": {
+      "en": "Bearing temperature",
+      "ru": "Температура подшипника"
+     },
+     "unit": "°C",
+     "sensor": {
+      "en": "RTD",
+      "ru": "термосопротивление"
+     },
+     "rawRate": {
+      "en": "10 s",
+      "ru": "10 с"
+     },
+     "rateUsed": {
+      "en": "1 min",
+      "ru": "1 мин"
+     },
+     "evt": false
+    }
+   ],
+   "dataPath": [
+    {
+     "en": "accelerometer",
+     "ru": "акселерометр"
+    },
+    {
+     "en": "edge FFT unit",
+     "ru": "блок БПФ на месте"
+    },
+    {
+     "en": "OPC UA",
+     "ru": "OPC UA"
+    },
+    {
+     "en": "plant historian",
+     "ru": "historian станции"
+    },
+    {
+     "en": "H0 ingest",
+     "ru": "H0: загрузка"
+    }
+   ],
+   "background": {
+    "en": "One quiet week (B = 10 080 min). Only two labelled failures exist, so supervised training is not possible.",
+    "ru": "Одна спокойная неделя (B = 10 080 мин). Размеченных отказов всего два, поэтому обучение с учителем невозможно."
+   },
+   "splitGroup": {
+    "en": "Pipe: pumps of one pipe on one side of the split.",
+    "ru": "Труба: насосы одной трубы в одной части разбиения."
+   },
+   "event": {
+    "source": "Pu2",
+    "onset": 10600,
+    "duration": 120,
+    "magnitude": 7,
+    "delay": 6,
+    "decay": 0.45,
+    "heavyTail": true
+   },
+   "defaults": {
+    "baseline": 10080,
+    "tailQuantile": 0.95,
+    "alarmProbability": 0.99,
+    "persistence": 2,
+    "topK": 1,
+    "refractory": 120
+   },
+   "p1": {
+    "en": "POT threshold with an alarm after r = 2 exceedances in a row. p = 0.99 gives a predicted ARL₀ of 10 100 min, about one week between false alarms; check it after the week.",
+    "ru": "POT-порог с тревогой после r = 2 превышений подряд. При p = 0,99 прогноз ARL₀ равен 10 100 мин, около недели между ложными тревогами; это проверяется через неделю."
+   },
+   "p2": {
+    "en": "Split by pipe; audit with and without edges. Claim traceability only, if edges add no accuracy.",
+    "ru": "Разбиение по трубам; аудит с рёбрами и без них. Если рёбра не добавляют точности, заявляется только прослеживаемость."
+   },
+   "p3": {
+    "en": "The operator report copies every number from the pipeline; the agents cannot change the alarm.",
+    "ru": "Отчёт оператору переносит каждое число из конвейера; агенты не могут изменить тревогу."
+   },
+   "leakage": {
+    "en": "Minutes of one pipe go both to training and to test, so a random split gives an inflated quality (illustrative AUROC 0.95). Splitting by pipe removes this leak.",
+    "ru": "Минуты одной трубы попадают и в обучение, и в тест, поэтому случайное разбиение даёт завышенное качество (условно AUROC 0,95). Разбиение по трубам исключает эту утечку."
+   }
+  },
+  {
+   "id": "bank",
+   "name": {
+    "en": "Interbank payments",
+    "ru": "Межбанковские платежи"
+   },
+   "stepSeconds": 3600,
+   "n": 2160,
+   "feature": {
+    "name": {
+     "en": "1-h mean payment delay",
+     "ru": "средняя задержка платежа за 1 ч"
+    },
+    "unit": {
+     "en": "min",
+     "ru": "мин"
+    }
+   },
+   "signal": {
+    "level": 4,
+    "scale": 0.6,
+    "cycleAmp": 0.5,
+    "cyclePeriod": 24,
+    "memory": 0.1,
+    "groupShare": 0.2,
+    "tailDof": 0
+   },
+   "groups": [
+    {
+     "id": "G1",
+     "name": {
+      "en": "Group G1",
+      "ru": "Группа G1"
+     }
+    },
+    {
+     "id": "G2",
+     "name": {
+      "en": "Group G2",
+      "ru": "Группа G2"
+     }
+    },
+    {
+     "id": "G3",
+     "name": {
+      "en": "Group G3",
+      "ru": "Группа G3"
+     }
+    },
+    {
+     "id": "SB",
+     "name": {
+      "en": "Settlement bank",
+      "ru": "Расчётный банк"
+     }
+    }
+   ],
+   "nodes": [
+    {
+     "id": "B1",
+     "label": "B1",
+     "group": "G1",
+     "x": 0.06,
+     "y": 0.14
+    },
+    {
+     "id": "B2",
+     "label": "B2",
+     "group": "G1",
+     "x": 0.24,
+     "y": 0.14
+    },
+    {
+     "id": "B3",
+     "label": "B3",
+     "group": "G1",
+     "x": 0.42,
+     "y": 0.14
+    },
+    {
+     "id": "B4",
+     "label": "B4",
+     "group": "G1",
+     "x": 0.6,
+     "y": 0.14
+    },
+    {
+     "id": "B5",
+     "label": "B5",
+     "group": "G2",
+     "x": 0.06,
+     "y": 0.5
+    },
+    {
+     "id": "B6",
+     "label": "B6",
+     "group": "G2",
+     "x": 0.24,
+     "y": 0.5
+    },
+    {
+     "id": "B7",
+     "label": "B7",
+     "group": "G2",
+     "x": 0.42,
+     "y": 0.5
+    },
+    {
+     "id": "B8",
+     "label": "B8",
+     "group": "G2",
+     "x": 0.6,
+     "y": 0.5
+    },
+    {
+     "id": "B9",
+     "label": "B9",
+     "group": "G3",
+     "x": 0.06,
+     "y": 0.86
+    },
+    {
+     "id": "B10",
+     "label": "B10",
+     "group": "G3",
+     "x": 0.24,
+     "y": 0.86
+    },
+    {
+     "id": "B11",
+     "label": "B11",
+     "group": "G3",
+     "x": 0.42,
+     "y": 0.86
+    },
+    {
+     "id": "B12",
+     "label": "B12",
+     "group": "G3",
+     "x": 0.6,
+     "y": 0.86
+    },
+    {
+     "id": "SB",
+     "label": "SB",
+     "group": "SB",
+     "x": 0.88,
+     "y": 0.5
+    }
+   ],
+   "edges": [
+    {
+     "a": "B1",
+     "b": "B2",
+     "kind": "link"
+    },
+    {
+     "a": "B2",
+     "b": "B3",
+     "kind": "link"
+    },
+    {
+     "a": "B3",
+     "b": "B4",
+     "kind": "link"
+    },
+    {
+     "a": "B5",
+     "b": "B6",
+     "kind": "link"
+    },
+    {
+     "a": "B6",
+     "b": "B7",
+     "kind": "link"
+    },
+    {
+     "a": "B7",
+     "b": "B8",
+     "kind": "link"
+    },
+    {
+     "a": "B9",
+     "b": "B10",
+     "kind": "link"
+    },
+    {
+     "a": "B10",
+     "b": "B11",
+     "kind": "link"
+    },
+    {
+     "a": "B11",
+     "b": "B12",
+     "kind": "link"
+    },
+    {
+     "a": "B1",
+     "b": "SB",
+     "kind": "tie",
+     "label": {
+      "en": "clearing",
+      "ru": "клиринг"
+     }
+    },
+    {
+     "a": "B5",
+     "b": "SB",
+     "kind": "tie",
+     "label": {
+      "en": "clearing",
+      "ru": "клиринг"
+     }
+    },
+    {
+     "a": "B9",
+     "b": "SB",
+     "kind": "tie",
+     "label": {
+      "en": "clearing",
+      "ru": "клиринг"
+     }
+    },
+    {
+     "a": "B4",
+     "b": "B6",
+     "kind": "tie"
+    },
+    {
+     "a": "B8",
+     "b": "B10",
+     "kind": "tie"
+    }
+   ],
+   "channels": [
+    {
+     "name": {
+      "en": "Outgoing payments",
+      "ru": "Исходящие платежи"
+     },
+     "unit": {
+      "en": "currency units",
+      "ru": "ден. ед."
+     },
+     "sensor": {
+      "en": "RTGS messages",
+      "ru": "сообщения RTGS"
+     },
+     "rawRate": {
+      "en": "per payment",
+      "ru": "по каждому платежу"
+     },
+     "rateUsed": {
+      "en": "1 h sum",
+      "ru": "сумма за 1 ч"
+     },
+     "evt": false
+    },
+    {
+     "name": {
+      "en": "Liquidity balance",
+      "ru": "Остаток ликвидности"
+     },
+     "unit": {
+      "en": "currency units",
+      "ru": "ден. ед."
+     },
+     "sensor": {
+      "en": "RTGS account",
+      "ru": "счёт в RTGS"
+     },
+     "rawRate": {
+      "en": "per payment",
+      "ru": "по каждому платежу"
+     },
+     "rateUsed": {
+      "en": "1 h end-of-hour",
+      "ru": "1 ч, на конец часа"
+     },
+     "evt": false
+    },
+    {
+     "name": {
+      "en": "Payment delay",
+      "ru": "Задержка платежа"
+     },
+     "unit": {
+      "en": "min",
+      "ru": "мин"
+     },
+     "sensor": {
+      "en": "queue logs",
+      "ru": "журналы очереди"
+     },
+     "rawRate": {
+      "en": "per payment",
+      "ru": "по каждому платежу"
+     },
+     "rateUsed": {
+      "en": "1 h mean",
+      "ru": "среднее за 1 ч"
+     },
+     "evt": true
+    },
+    {
+     "name": {
+      "en": "Overdue settlements",
+      "ru": "Просроченные расчёты"
+     },
+     "unit": {
+      "en": "count",
+      "ru": "шт."
+     },
+     "sensor": {
+      "en": "settlement system",
+      "ru": "расчётная система"
+     },
+     "rawRate": {
+      "en": "per event",
+      "ru": "по событию"
+     },
+     "rateUsed": {
+      "en": "1 h",
+      "ru": "1 ч"
+     },
+     "evt": false
+    }
+   ],
+   "dataPath": [
+    {
+     "en": "RTGS (ISO 20022)",
+     "ru": "RTGS (ISO 20022)"
+    },
+    {
+     "en": "central bank data warehouse",
+     "ru": "хранилище данных ЦБ"
+    },
+    {
+     "en": "daily batch",
+     "ru": "суточная выгрузка"
+    },
+    {
+     "en": "H0 ingest",
+     "ru": "H0: загрузка"
+    }
+   ],
+   "background": {
+    "en": "45 calm days (B = 1080 h).",
+    "ru": "45 спокойных дней (B = 1080 ч)."
+   },
+   "splitGroup": {
+    "en": "Banking group: sister banks on one side of the split.",
+    "ru": "Банковская группа: родственные банки в одной части разбиения."
+   },
+   "event": {
+    "source": "B5",
+    "onset": 1250,
+    "duration": 6,
+    "magnitude": 8,
+    "delay": 1,
+    "decay": 0.6,
+    "heavyTail": false,
+    "clustered": {
+     "count": 3,
+     "gap": 3
+    }
+   },
+   "defaults": {
+    "baseline": 1080,
+    "tailQuantile": 0.95,
+    "alarmProbability": 0.98,
+    "persistence": 2,
+    "topK": 2,
+    "refractory": 24
+   },
+   "p1": {
+    "en": "Crisis hours come in clusters, so alarms are counted as episodes: after an alarm the next 24 h give no new one. The ARL₀ prediction (about one false episode per quarter at p = 0.98, r = 2) is compared with the number of episodes, not hours.",
+    "ru": "Кризисные часы идут кластерами, поэтому тревоги считаются эпизодами: после тревоги следующие 24 ч не дают новой. Прогноз ARL₀ (около одного ложного эпизода за квартал при p = 0,98, r = 2) сравнивается с числом эпизодов, а не часов."
+   },
+   "p2": {
+    "en": "Split by banking group. The graph names the bank where the stress started (B5): traceability is what the regulator needs.",
+    "ru": "Разбиение по банковским группам. Граф называет банк, с которого начался стресс (B5): регулятору нужна именно прослеживаемость."
+   },
+   "p3": {
+    "en": "The supervisor's note cites the regulations; the supervisor decides.",
+    "ru": "Записка надзора ссылается на нормативные акты; решение принимает надзор."
+   },
+   "leakage": {
+    "en": "Hours of sister banks on both sides of the split let the model “predict” a crisis it has already seen; the split is by banking group.",
+    "ru": "Часы родственных банков по обе стороны разбиения позволяют модели «предсказать» уже виденный кризис; разбиение выполняется по банковским группам."
+   }
+  }
+ ]
+}

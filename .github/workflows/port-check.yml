@@ -4,12 +4,13 @@ name: Graph methods port check
 # The reference is tests/fixtures/graph_methods_reference.json, made by tests/make_graph_reference.py.
 # site/js/dfa_onset.js must reproduce graph_evt_agent.onset (v0.2.0): tests/fixtures/dfa_onset_reference.json,
 # made by tests/make_dfa_onset_reference.py.
+# Section I (site/js/industry.js) must pass its own consistency check on site/data/industry_examples.json.
 
 on:
   push:
-    paths: ["site/js/core.js", "site/js/graph_methods.js", "site/js/dfa_onset.js", "tests/**", ".github/workflows/port-check.yml"]
+    paths: ["site/js/core.js", "site/js/graph_methods.js", "site/js/dfa_onset.js", "site/js/industry.js", "site/data/industry_examples.json", "tests/**", ".github/workflows/port-check.yml"]
   pull_request:
-    paths: ["site/js/core.js", "site/js/graph_methods.js", "site/js/dfa_onset.js", "tests/**", ".github/workflows/port-check.yml"]
+    paths: ["site/js/core.js", "site/js/graph_methods.js", "site/js/dfa_onset.js", "site/js/industry.js", "site/data/industry_examples.json", "tests/**", ".github/workflows/port-check.yml"]
   workflow_dispatch:
 
 permissions:
@@ -25,3 +26,4 @@ jobs:
           node-version: "22"
       - run: node tests/graph_methods_port_check.mjs
       - run: node tests/dfa_onset_port_check.mjs
+      - run: node tests/industry_check.mjs

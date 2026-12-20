@@ -34,6 +34,7 @@
     <a href="#s7"><b>7</b><span lang="en">Graphs</span><span lang="ru">Графы</span></a>
     <a href="#s8"><b>8</b><span lang="en">Temporal</span><span lang="ru">Временной</span></a>
     <a href="#s9"><b>9</b><span lang="en">DFA onset</span><span lang="ru">DFA-начало</span></a>
+    <a href="#industry"><b>I</b><span lang="en">Industry examples</span><span lang="ru">Отраслевые примеры</span></a>
     <a href="#history"><b>H</b><span lang="en">History</span><span lang="ru">История</span></a>
   </div>
   <div class="nav-tools">
@@ -69,6 +70,7 @@
     <li><a href="#s4"><span class="k">plan</span><span lang="en">agent pipeline</span><span lang="ru">конвейер агента</span></a></li>
     <li><a href="#s5"><span class="k">ŝ</span><span lang="en">GNN / GAT source</span><span lang="ru">источник GNN / GAT</span></a></li>
     <li><a href="#s6"><span class="k">team</span><span lang="en">orchestration</span><span lang="ru">оркестрация</span></a></li>
+    <li><a href="#industry"><span class="k">7 ×</span><span lang="en">industry examples</span><span lang="ru">отраслевые примеры</span></a></li>
   </ol>
   <p class="disclaimer">
     <span lang="en">All data are synthetic. The algorithms are JavaScript ports of
@@ -1475,6 +1477,167 @@
   </div>
 </section>
 
+<!-- ============================================================== I INDUSTRY EXAMPLES -->
+<section class="sec" id="industry" data-url="data/industry_examples.json">
+  <header class="sec-head">
+    <span class="num">I</span>
+    <div>
+      <h2><span lang="en">Industry examples: when and where, on seven systems</span><span lang="ru">Отраслевые примеры: когда и где на семи системах</span></h2>
+      <p lang="en">The same pipeline is applied to seven illustrative industrial systems. Each has rare events and almost no labels, physically linked groups of elements,
+        a requirement for a checkable false-alarm rate and a report that must not distort the numbers. The section shows how EVT answers “when”, the graph answers
+        “where”, and the report only carries the computed numbers.</p>
+      <p lang="ru">Один и тот же конвейер применён к семи условным отраслевым системам. В каждой: редкие события и почти нет разметки, физически связанные группы элементов,
+        требование проверяемой частоты ложных тревог и отчёт, который не должен искажать числа. Раздел показывает, как EVT отвечает на вопрос «когда», граф – на вопрос «где»,
+        а отчёт только переносит полученные числа.</p>
+      <p class="in-note" lang="en">All seven systems are synthetic illustrations: sizes, rates and numbers are made up to explain the method; they are not measurements and not results of the dissertation.</p>
+      <p class="in-note" lang="ru">Все семь систем – синтетические иллюстрации: размеры, частоты и числа выбраны для объяснения метода; это не измерения и не результаты диссертации.</p>
+    </div>
+  </header>
+
+  <div class="in-tabs-row">
+    <div class="seg in-tabs" id="in-tabs" role="tablist" aria-label="Industry example / Отраслевой пример"></div>
+  </div>
+
+  <div class="sec-grid">
+    <div class="main">
+      <div class="in-top">
+        <div class="card in-graph-card">
+          <div class="card-head">
+            <h3><span lang="en">System and its graph</span><span lang="ru">Система и её граф</span></h3>
+          </div>
+          <div class="in-graph-box" id="in-graph-box">
+            <canvas id="in-graph" tabindex="0" aria-label="System graph / Граф системы"></canvas>
+            <div class="tip in-graph-tip" id="in-graph-tip" hidden></div>
+          </div>
+          <div class="legend" id="in-graph-legend"></div>
+          <p class="hint"><span lang="en">Hover a node for its group, channels and alarm order; click it to show it in the time series. Fill = source probability P(j) of the ranking below.</span>
+            <span lang="ru">Наведите на узел, чтобы увидеть группу, каналы и порядок реакции; нажмите, чтобы показать его во временном ряду. Заливка – вероятность источника P(j) из ранжирования ниже.</span></p>
+        </div>
+        <div class="card in-data-card">
+          <div class="card-head"><h3><span lang="en">Data: what lives in this system and how it gets in</span><span lang="ru">Данные: что есть в системе и как они попадают в анализ</span></h3></div>
+          <ol class="in-path" id="in-path"></ol>
+          <div class="table-wrap"><table class="data in-channels" id="in-channels"></table></div>
+          <p class="hint" id="in-bg-text"></p>
+          <p class="hint" id="in-split-text"></p>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <h3><span lang="en">Time series of the EVT feature</span><span lang="ru">Временной ряд EVT-признака</span></h3>
+          <div class="seg small" id="in-range" role="group" aria-label="Range / Диапазон">
+            <button type="button" data-v="event" aria-pressed="true"><span lang="en">Around the event</span><span lang="ru">Вокруг события</span></button>
+            <button type="button" data-v="all" aria-pressed="false"><span lang="en">Whole record</span><span lang="ru">Вся запись</span></button>
+          </div>
+        </div>
+        <div class="in-picks" id="in-picks"></div>
+        <div id="in-series"></div>
+        <div class="legend">
+          <span class="key"><span class="swatch band neutral"></span><span lang="en">background B</span><span lang="ru">фон B</span></span>
+          <span class="key"><span class="swatch line dashed" style="border-color:var(--ink)"></span><span lang="en">true onset t*</span><span lang="ru">истинное начало t*</span></span>
+          <span class="key"><span class="swatch line" style="background:var(--critical)"></span><span lang="en">alarm t<sub>EVT</sub></span><span lang="ru">тревога t<sub>EVT</sub></span></span>
+        </div>
+        <h4 class="in-sub"><span lang="en">|z| of every node around the alarm, rows ordered by group</span><span lang="ru">|z| всех узлов вокруг тревоги, строки упорядочены по группам</span></h4>
+        <div id="in-heat"></div>
+        <div class="legend"><span class="key"><span class="swatch grad-seq"></span>|z| 0…8</span><span class="key"><span class="swatch line" style="background:var(--critical)"></span>t<sub>EVT</sub></span><span class="key"><span class="swatch line dashed" style="border-color:var(--ink)"></span>t*</span></div>
+        <details class="table-view">
+          <summary><span lang="en">How the event spread (table)</span><span lang="ru">Как распространялось событие (таблица)</span></summary>
+          <div class="table-wrap"><table class="data" id="in-spread"></table></div>
+        </details>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h3><span lang="en">P1 · When: EVT</span><span lang="ru">П1 · Когда: EVT</span></h3>
+          <div class="legend">
+            <span class="key"><span class="swatch line" style="background:var(--series-1)"></span><span lang="en">indicator I<sub>t</sub></span><span lang="ru">индикатор I<sub>t</sub></span></span>
+            <span class="key"><span class="swatch line dashed" style="border-color:var(--muted)"></span>u</span>
+            <span class="key"><span class="swatch line" style="background:var(--critical)"></span>q<sub>EVT</sub></span>
+            <span class="key"><span class="swatch dot" style="background:var(--series-2)"></span><span lang="en">episodes (declustered)</span><span lang="ru">эпизоды (после декластеризации)</span></span>
+          </div>
+        </div>
+        <div class="in-two">
+          <div>
+            <div id="in-p1-plot"></div>
+            <div class="stop-card" id="in-p1-stop" hidden><code>stop_reason = "no_persistent_exceedance"</code>
+              <p lang="en">No r samples in a row exceed q<sub>EVT</sub> after the background: the pipeline stops after detection, and P2 and P3 are skipped, as in section 3.</p>
+              <p lang="ru">После фона нет r отсчётов подряд выше q<sub>EVT</sub>: конвейер останавливается после детекции, П2 и П3 пропускаются, как в разделе 3.</p></div>
+          </div>
+          <div>
+            <div class="tiles in-tiles" id="in-p1-tiles"></div>
+            <p class="hint"><span lang="en">ARL₀ = μ<sub>r</sub>(1 − p) = (1 − p)<sup>−1</sup> + … + (1 − p)<sup>−r</sup> is the model value for independent samples. The observed count on an event-free record (seed + 1, same length, the threshold frozen) checks it.</span>
+              <span lang="ru">ARL₀ = μ<sub>r</sub>(1 − p) = (1 − p)<sup>−1</sup> + … + (1 − p)<sup>−r</sup> – модельное значение для независимых отсчётов. Его проверяет наблюдаемое число тревог на записи без события (seed + 1, та же длина, порог заморожен).</span></p>
+          </div>
+        </div>
+        <p class="in-text" id="in-p1-text"></p>
+        <details class="table-view">
+          <summary><span lang="en">Alarm episodes (table)</span><span lang="ru">Эпизоды тревог (таблица)</span></summary>
+          <div class="table-wrap"><table class="data" id="in-episodes"></table></div>
+        </details>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h3><span lang="en">P2 · Where: graph and its audit</span><span lang="ru">П2 · Где: граф и его аудит</span></h3></div>
+        <div class="in-two">
+          <div>
+            <h4 class="in-sub"><span lang="en">Source probabilities on this record</span><span lang="ru">Вероятности источника на этой записи</span></h4>
+            <div id="in-p2-bars"></div>
+            <div class="legend">
+              <span class="key"><span class="swatch" style="background:var(--series-1)"></span><span lang="en">with edges (system graph)</span><span lang="ru">с рёбрами (граф системы)</span></span>
+              <span class="key"><span class="swatch" style="background:var(--muted)"></span><span lang="en">no edges (identity matrix)</span><span lang="ru">без рёбер (единичная матрица)</span></span>
+              <span class="key">★ <span lang="en">true source</span><span lang="ru">истинный источник</span></span><span class="key">ŝ <span lang="en">estimate</span><span lang="ru">оценка</span></span>
+            </div>
+            <div class="stop-card" id="in-p2-stop" hidden><code>stop_reason = "no_persistent_exceedance"</code></div>
+            <details class="table-view">
+              <summary><span lang="en">Ranking features (table)</span><span lang="ru">Признаки ранжирования (таблица)</span></summary>
+              <div class="table-wrap"><table class="data" id="in-features"></table></div>
+            </details>
+          </div>
+          <div>
+            <h4 class="in-sub"><span lang="en">Audit over replicas</span><span lang="ru">Аудит на повторных записях</span></h4>
+            <p class="in-rule"><b><span lang="en">Rule fixed before the run.</span><span lang="ru">Правило зафиксировано до запуска.</span></b>
+              <span lang="en">Edges give accuracy if the hit rate with edges exceeds the no-edges hit rate and the intervals do not overlap; otherwise we claim localisation and traceability, not accuracy.</span>
+              <span lang="ru">Рёбра дают точность, если доля попаданий с рёбрами выше, чем без рёбер, и интервалы не пересекаются; иначе заявляем локализацию и прослеживаемость, а не точность.</span></p>
+            <div class="in-ctl"><label><span class="ctl-top"><span class="ctl-name"><span lang="en">Recordings N</span><span lang="ru">Записей N</span></span><output id="in-audit-n-out">30</output></span>
+              <input type="range" id="in-audit-n" min="10" max="60" step="5" value="30"></label></div>
+            <div class="in-audit-run">
+              <button type="button" class="btn primary" id="in-audit-run"><span lang="en">Run audit</span><span lang="ru">Запустить аудит</span></button>
+              <progress id="in-audit-progress" max="1" value="0" hidden></progress>
+              <span class="hint" id="in-audit-status" aria-live="polite"></span>
+            </div>
+            <div id="in-audit-result"></div>
+            <p class="hint"><span lang="en">Each replica: seed + i, the same source, onset jittered by up to ± half the event duration; detection, then top-1 source with the system graph and with the identity matrix. Wilson 95 % intervals.</span>
+              <span lang="ru">Каждая повторная запись: seed + i, тот же источник, начало сдвинуто случайно не более чем на половину длительности события; детекция, затем первый в ранжировании источник с графом системы и с единичной матрицей. Интервалы Уилсона 95 %.</span></p>
+          </div>
+        </div>
+        <p class="in-text" id="in-p2-text"></p>
+        <div class="in-leak">
+          <h4 class="in-sub"><span lang="en">Leakage trap</span><span lang="ru">Ловушка утечки</span></h4>
+          <p class="in-text" id="in-leak-text"></p>
+          <div id="in-leak-svg"></div>
+          <p class="hint"><span lang="en">No model is trained here, so no quality number is computed; a figure in the text above is illustrative.</span>
+            <span lang="ru">Модель здесь не обучается, поэтому число качества не вычисляется; число в тексте выше условное.</span></p>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h3><span lang="en">P3 · Report</span><span lang="ru">П3 · Отчёт</span></h3></div>
+        <div class="in-report" id="in-report"></div>
+        <h4 class="in-sub"><span lang="en">Number check: every number of the report against the pipeline</span><span lang="ru">Проверка чисел: каждое число отчёта сверяется с конвейером</span></h4>
+        <div class="table-wrap"><table class="data in-check" id="in-check"></table></div>
+        <p class="hint"><span lang="en">The numbers are read back from the report text and compared with the values the pipeline computed: this is the number-checking rule of Position 3. The agents add explanation and sources; they cannot change the alarm or the verdict.</span>
+          <span lang="ru">Числа считываются обратно из текста отчёта и сравниваются со значениями, вычисленными конвейером: это правило проверки чисел Положения 3. Агенты добавляют пояснения и источники; изменить тревогу или вердикт они не могут.</span></p>
+        <p class="in-text" id="in-p3-text"></p>
+      </div>
+      <p class="in-closing"><span lang="en">In all seven examples the code is the same; only the graph, the channels and the background change. In the dissertation the pipeline is likewise applied to three systems without changing the code.</span>
+        <span lang="ru">Во всех семи примерах код один и тот же; меняются только граф, каналы и фон. В диссертации так же, без изменения кода, конвейер применён к трём системам.</span></p>
+    </div>
+
+    <aside class="side">
+      <div class="card controls" id="in-controls" aria-label="Industry example controls / Параметры примера"></div>
+    </aside>
+  </div>
+</section>
+
 <!-- ============================================================== H HISTORY OF EVT -->
 <section class="sec" id="history" data-url="data/evt_history.json">
   <header class="sec-head">
@@ -1617,6 +1780,7 @@
 </footer>
 
 <script type="module" src="js/app.js"></script>
+<script type="module" src="js/industry.js"></script>
 <script type="module" src="js/evt_history.js"></script>
 </body>
 </html>
